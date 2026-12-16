@@ -1,4 +1,59 @@
 {
   "version": 1,
-  "items": {}
+  "items": {
+    "nha-a-nhan.html": {
+      "fileName": "nha-a-nhan.html",
+      "projectName": "Nhà A Nhân",
+      "address": "",
+      "phone": "",
+      "cabinetCount": 1,
+      "createdAt": "16/12/2026 21:59:59",
+      "updatedAt": "16/12/2026 21:59:59",
+      "updatedIso": "2026-12-16T14:59:59.645Z",
+      "revisions": [
+        {
+          "at": "16/12/2026 21:59:59",
+          "iso": "2026-12-16T14:59:59.645Z",
+          "action": "Tạo mới",
+          "cabinetCount": 1
+        }
+      ]
+    },
+    "nha-a-tuan.html": {
+      "fileName": "nha-a-tuan.html",
+      "projectName": "Nhà A Tuấn",
+      "address": "",
+      "phone": "",
+      "cabinetCount": 1,
+      "createdAt": "16/12/2026 22:00:02",
+      "updatedAt": "16/12/2026 22:00:02",
+      "updatedIso": "2026-12-16T15:00:02.372Z",
+      "revisions": [
+        {
+          "at": "16/12/2026 22:00:02",
+          "iso": "2026-12-16T15:00:02.372Z",
+          "action": "Tạo mới",
+          "cabinetCount": 1
+        }
+      ]
+    },
+    "nha-c-nhung.html": {
+      "fileName": "nha-c-nhung.html",
+      "projectName": "Nhà C Nhung",
+      "address": "",
+      "phone": "",
+      "cabinetCount": 1,
+      "createdAt": "16/12/2026 22:00:05",
+      "updatedAt": "16/12/2026 22:00:05",
+      "updatedIso": "2026-12-16T15:00:05.124Z",
+      "revisions": [
+        {
+          "at": "16/12/2026 22:00:05",
+          "iso": "2026-12-16T15:00:05.124Z",
+          "action": "Tạo mới",
+          "cabinetCount": 1
+        }
+      ]
+    }
+  }
 }
