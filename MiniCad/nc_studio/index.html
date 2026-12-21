@@ -40,7 +40,10 @@
       <div class="nc-grid-shell">
         <!-- Cột trái: Danh sách Layer & Gán Dao -->
         <aside class="nc-layers-side">
-          <div class="nc-side-sec-title">LAYERS GIA CÔNG <span class="nc-side-hint">(Click sửa dao)</span></div>
+          <div class="nc-side-sec-title" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span>LAYERS GIA CÔNG <span class="nc-side-hint">(Click sửa dao)</span></span>
+            <button id="btn-mob-layers-close" class="nc-btn sm nc-mob-only" type="button">✕ Đóng</button>
+          </div>
           <div id="grid-layer-list" class="nc-layer-list"></div>
 
           <div class="nc-side-sec-title" style="margin-top:14px;">LAYER KHÔNG GIA CÔNG</div>
@@ -50,11 +53,14 @@
         <!-- Vùng chính: Thanh lọc & Lưới các thẻ Tờ ván -->
         <main class="nc-grid-main">
           <div class="nc-grid-toolbar">
-            <label class="nc-chk-all">
-              <input id="chk-select-all" type="checkbox" checked />
-              <span>Chọn tất cả</span>
-              <strong id="lbl-selected-count">(0 / 0 tấm)</strong>
-            </label>
+            <div class="nc-gt-left" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button id="btn-mob-layers" class="nc-btn sm nc-mob-only" type="button">☰ Layers</button>
+              <label class="nc-chk-all">
+                <input id="chk-select-all" type="checkbox" checked />
+                <span>Chọn tất cả</span>
+                <strong id="lbl-selected-count">(0 / 0 tấm)</strong>
+              </label>
+            </div>
 
             <div class="nc-gt-right">
               <span class="nc-gt-lbl">Post máy CNC:</span>

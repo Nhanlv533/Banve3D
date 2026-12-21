@@ -247,7 +247,7 @@
     },
   };
 
-  // Gắn nút "← Quay lại 3D" khi mở trong overlay MiniCAD
+  // Gắn nút "← Quay lại 3D" & ngăn kéo Layers trên Mobile khi mở trong overlay MiniCAD
   window.addEventListener('DOMContentLoaded', () => {
     const btnBack = document.getElementById('btn-back-to-3d');
     if (btnBack) {
@@ -257,6 +257,15 @@
           window.parent.postMessage({ type: 'minicad:nc-close' }, '*');
         }
       });
+    }
+    const layersSide = document.querySelector('.nc-layers-side');
+    const btnMobLayers = document.getElementById('btn-mob-layers');
+    const btnMobLayersClose = document.getElementById('btn-mob-layers-close');
+    if (layersSide && btnMobLayers) {
+      btnMobLayers.addEventListener('click', () => layersSide.classList.toggle('mob-open'));
+    }
+    if (layersSide && btnMobLayersClose) {
+      btnMobLayersClose.addEventListener('click', () => layersSide.classList.remove('mob-open'));
     }
   });
 })();
