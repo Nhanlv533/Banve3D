@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniCAD CAM — Xuất G-Code (.NC) &amp; Mô Phỏng Đường Dao</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="nc-app">
+    <!-- TOP NAVIGATION BAR (PHONG CÁCH N2G SẠCH ĐẸP CHUYÊN NGHIỆP) -->
+    <header class="nc-topbar">
+      <div class="nc-brand">
+        <span class="nc-logo">NC</span>
+        <span class="nc-brand-name">MiniCAD CAM</span>
+      </div>
+
+      <nav class="nc-nav">
+        <button class="nc-nav-btn active" data-nav="grid">Danh sách tấm</button>
+        <button class="nc-nav-btn" data-nav="toolconfig">Cấu hình dao</button>
+        <button class="nc-nav-btn" data-nav="tools">Bảng dao vật lý</button>
+        <button class="nc-nav-btn" data-nav="posts">Post Processor</button>
+        <button class="nc-nav-btn" data-nav="settings">Cài đặt chung</button>
+        <button class="nc-nav-btn" data-nav="history">Lịch sử</button>
+      </nav>
+
+      <div class="nc-top-spacer"></div>
+
+      <div class="nc-top-actions">
+        <button id="btn-open-tools" class="nc-btn" title="Khai báo &amp; chỉnh sửa bảng dao vật lý trên máy CNC">🔧 Bảng dao vật lý</button>
+        <button id="btn-sync-minidraw" class="nc-btn" title="Đồng bộ lại toàn bộ sơ đồ Nesting mới nhất từ MiniCAD 3D">🔄 Đồng bộ từ MiniCAD</button>
+        <button id="btn-back-to-3d" class="nc-btn" style="display:none;background:#eff6ff;color:#1d4ed8;border-color:#93c5fd;font-weight:600;" title="Đóng CAM Studio để quay lại khung vẽ 3D">← Quay lại 3D</button>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- MÀN HÌNH 1: LƯỚI TỜ VÁN + CỘT LAYERS TRÁI (MÀN HÌNH CHÍNH N2G)       -->
+    <!-- =================================================================== -->
+    <section id="view-grid" class="nc-view active">
+      <div class="nc-grid-shell">
+        <!-- Cột trái: Danh sách Layer & Gán Dao -->
+        <aside class="nc-layers-side">
+          <div class="nc-side-sec-title">LAYERS GIA CÔNG <span class="nc-side-hint">(Click sửa dao)</span></div>
+          <div id="grid-layer-list" class="nc-layer-list"></div>
+
+          <div class="nc-side-sec-title" style="margin-top:14px;">LAYER KHÔNG GIA CÔNG</div>
+          <div id="grid-noncut-list" class="nc-layer-list muted"></div>
+        </aside>
+
+        <!-- Vùng chính: Thanh lọc & Lưới các thẻ Tờ ván -->
+        <main class="nc-grid-main">
+          <div class="nc-grid-toolbar">
+            <label class="nc-chk-all">
+              <input id="chk-select-all" type="checkbox" checked />
+              <span>Chọn tất cả</span>
+              <strong id="lbl-selected-count">(0 / 0 tấm)</strong>
+            </label>
+
+            <div class="nc-gt-right">
+              <span class="nc-gt-lbl">Post máy CNC:</span>
+              <select id="sel-active-post" class="nc-select"></select>
+              <button id="btn-open-posts" class="nc-btn sm" title="Chỉnh sửa hoặc nhập JSON Post máy xưởng">⚙️ Sửa Post</button>
+            </div>
+          </div>
+
+          <div id="sheets-grid" class="nc-sheets-grid"></div>
+        </main>
+      </div>
+
+      <!-- Thanh Footer cố định phía dưới -->
+      <footer class="nc-footer">
+        <div id="footer-summary" class="nc-footer-info">Đang tải dữ liệu Nesting từ MiniCAD...</div>
+        <div class="nc-footer-actions">
+          <button id="btn-export-all-nc" class="nc-btn primary lg">▶ Xuất G-Code (0 file .nc)</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MÀN HÌNH 2: CHI TIẾT 1 TỜ VÁN (3 TAB: BẢN VẼ | MÔ PHỎNG | ĐƯỜNG DAO) -->
+    <!-- =================================================================== -->
+    <section id="view-detail" class="nc-view">
+      <!-- Header chi tiết tờ -->
+      <div class="nc-detail-head">
+        <div class="nc-dh-left">
+          <button id="btn-back-grid" class="nc-btn sm">← Quay lại danh sách</button>
+          <strong id="detail-sheet-title" class="nc-detail-title">sheet-1.nc</strong>
+          <span id="detail-sheet-meta" class="nc-detail-meta">1220 × 2440 • 17.5mm</span>
+        </div>
+
+        <div id="sim-legend-bar" class="nc-sim-legend" style="display:none;">
+          <span><i style="background:#eab308;"></i> Đường nhấc dao</span>
+          <span><i style="background:#0f172a;border-radius:50%;"></i> Khoan</span>
+          <span><i style="background:#16a34a;"></i> Cắt ngoài</span>
+          <span><i style="background:#2563eb;"></i> Cắt trong</span>
+          <span><i style="background:#f97316;"></i> Cắt giữa</span>
+          <span><i style="background:#9333ea;"></i> Hạ nền</span>
+          <span><i style="background:#ef4444;border-radius:50%;"></i> Điểm xuống dao</span>
+        </div>
+
+        <div class="nc-dh-right">
+          <button id="btn-export-one-nc" class="nc-btn primary">💾 Xuất G-Code tấm này</button>
+        </div>
+      </div>
+
+      <!-- 3 cột: Danh sách tấm (Trái) | Canvas 3 Tab (Giữa) | Inspector / Mô phỏng / Layers (Phải) -->
+      <div class="nc-detail-shell">
+        <aside class="nc-detail-sheets">
+          <div class="nc-ds-head">Danh sách tấm</div>
+          <div id="detail-sheet-list" class="nc-ds-list"></div>
+        </aside>
+
+        <main class="nc-detail-center">
+          <div class="nc-detail-tabs">
+            <button class="nc-dtab active" data-dtab="cad">📐 Bản vẽ</button>
+            <button class="nc-dtab" data-dtab="sim">▶ Mô phỏng &amp; G-Code</button>
+            <div class="nc-top-spacer"></div>
+            <button id="btn-detail-fit" class="nc-btn sm" title="Thu phóng vừa tấm ván">⤢ Vừa khung</button>
+          </div>
+
+          <div id="detail-canvas-wrap" class="nc-canvas-wrap">
+            <canvas id="detail-canvas"></canvas>
+            <div id="detail-dro" class="nc-dro" style="display:none;">X: 0.000 &nbsp; Y: 0.000 &nbsp; Z: 40.0 &nbsp;|&nbsp; T4 &nbsp;|&nbsp; F12000</div>
+          </div>
+        </main>
+
+        <aside id="detail-right-panel" class="nc-detail-right"></aside>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MÀN HÌNH 3: TAB CẤU HÌNH DAO (LAYER -> QUY TẮC GIA CÔNG KIỂU N2G)    -->
+    <!-- =================================================================== -->
+    <section id="view-toolconfig" class="nc-view">
+      <div class="nc-tc-shell">
+        <!-- Cột trái: Danh sách Bộ cấu hình (Profiles) -->
+        <aside class="nc-tc-sidebar">
+          <button id="btn-tc-new-profile" class="nc-btn primary" style="width:100%;justify-content:center;height:34px;">
+            + Thêm cấu hình mới
+          </button>
+          <div class="nc-tc-io-row">
+            <button id="btn-tc-import" class="nc-btn sm" style="flex:1;justify-content:center;" title="Nhập bộ cấu hình từ file JSON">📥 Nhập</button>
+            <button id="btn-tc-export" class="nc-btn sm" style="flex:1;justify-content:center;" title="Xuất bộ cấu hình hiện tại ra file JSON">📤 Xuất</button>
+            <input id="inp-tc-import-file" type="file" accept=".json" style="display:none;" />
+          </div>
+
+          <div class="nc-side-sec-title" style="margin-top:12px;">BỘ CẤU HÌNH DAO</div>
+          <div id="tc-profile-list" class="nc-tc-profile-list"></div>
+        </aside>
+
+        <!-- Vùng chính: Bảng quy tắc Layer -> Dao cắt -->
+        <main class="nc-tc-main">
+          <div class="nc-tc-toolbar">
+            <div class="nc-tc-title-wrap">
+              <button id="btn-tc-save" class="nc-btn primary sm" type="button">💾 Lưu cấu hình dao</button>
+              <strong id="tc-active-profile-name">Mặc định</strong>
+              <span id="tc-rename-box" style="display:none;align-items:center;gap:4px;">
+                <input id="tc-rename-inp" class="nc-inp sm" type="text" style="width:180px;height:26px;" placeholder="Nhập tên mới..." />
+                <button id="btn-tc-rename-ok" class="nc-btn primary sm" type="button">✓ Lưu</button>
+                <button id="btn-tc-rename-cancel" class="nc-btn sm" type="button">✕</button>
+              </span>
+              <button id="btn-tc-rename-profile" class="nc-btn sm" title="Đổi tên bộ cấu hình hiện tại">✏️ Đổi tên</button>
+              <button id="btn-tc-dup-profile" class="nc-btn sm" title="Nhân bản bộ cấu hình này">⧉ Nhân bản</button>
+              <button id="btn-tc-del-profile" class="nc-btn sm danger" title="Xóa bộ cấu hình hiện tại">🗑 Xóa</button>
+            </div>
+            <div class="nc-tc-search-wrap">
+              <input id="tc-search-inp" class="nc-inp sm" type="text" placeholder="🔍 Lọc theo tên Layer..." style="width:210px;" />
+            </div>
+          </div>
+
+          <div class="nc-tc-table-wrap">
+            <table class="nc-table nc-tc-table">
+              <thead>
+                <tr>
+                  <th style="width:48px;" title="Kéo thả để đổi thứ tự ưu tiên gia công">STT</th>
+                  <th style="width:72px;">Bật / Xóa</th>
+                  <th style="min-width:170px;">Tên Layer CNC</th>
+                  <th style="min-width:150px;">Dao sử dụng</th>
+                  <th style="width:140px;">Kiểu cắt</th>
+                  <th style="width:146px;">Hướng cắt</th>
+                  <th style="width:62px;">Xuyên</th>
+                  <th style="width:96px;" title="Nhập số mm từ mặt trên (VD: 12.5) hoặc công thức mặt bàn Z: Z+1 (xuyên bàn 1mm), Z-1 (cách bàn 1mm)">Sâu (mm / Z±)</th>
+                  <th style="width:70px;">Lần cắt</th>
+                  <th style="width:82px;" title="Để trống = lấy theo bảng dao">RPM</th>
+                  <th style="width:82px;" title="Để trống = lấy theo bảng dao">Cắt F</th>
+                  <th style="width:82px;" title="Để trống = lấy theo bảng dao">Hạ Z</th>
+                </tr>
+              </thead>
+              <tbody id="tc-rules-tbody"></tbody>
+            </table>
+
+            <button id="btn-tc-add-row" class="nc-tc-add-row" type="button">
+              + Thêm dòng cấu hình layer mới
+            </button>
+          </div>
+
+          <datalist id="tc-layer-suggestions">
+            <option value="ABF_CHOT_D5"></option>
+            <option value="ABF_KhuDao"></option>
+            <option value="ABF_CAM_D16"></option>
+            <option value="ABF_CHAN_CHO"></option>
+            <option value="ABF_RANH_HAU_7MM"></option>
+            <option value="ABF_RANH_LED18MM"></option>
+            <option value="ABF_RANH"></option>
+            <option value="_ABF_CUTTING_LINES"></option>
+          </datalist>
+        </main>
+      </div>
+
+      <footer class="nc-footer">
+        <div id="tc-footer-info" class="nc-footer-info">0 dòng cấu hình layer</div>
+        <div class="nc-footer-actions">
+          <button id="btn-tc-reset-default" class="nc-btn">↺ Khôi phục mặc định xưởng</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MÀN HÌNH 4: TAB LỊCH SỬ GIA CÔNG (XUẤT LẠI / XEM / MỞ THƯ MỤC / XÓA) -->
+    <!-- =================================================================== -->
+    <section id="view-history" class="nc-view">
+      <div class="nc-hist-shell">
+        <div class="nc-hist-head">
+          <div>
+            <h2 class="nc-hist-title">Lịch sử gia công</h2>
+            <div id="hist-subtitle" class="nc-hist-sub">0 bản ghi</div>
+          </div>
+          <div class="nc-hist-actions">
+            <label class="nc-hist-selall" title="Chọn hoặc bỏ chọn tất cả bản ghi lịch sử">
+              <input id="chk-hist-all" type="checkbox" />
+              <span>Chọn tất cả</span>
+            </label>
+            <button id="btn-hist-del-selected" class="nc-btn sm danger" type="button" style="display:none;">
+              🗑 Xóa đã chọn (0)
+            </button>
+            <button id="btn-hist-refresh" class="nc-btn sm" type="button">🔄 Làm mới</button>
+          </div>
+        </div>
+        <div id="hist-list" class="nc-hist-list"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MÀN HÌNH 5: BẢNG KHAI BÁO DAO VẬT LÝ (FULL-PAGE ĐỒNG BỘ)            -->
+    <!-- =================================================================== -->
+    <section id="view-tools" class="nc-view">
+      <div class="nc-full-shell">
+        <div class="nc-full-head">
+          <div class="nc-mh-title">
+            <span class="nc-logo sm">T</span>
+            <div>
+              <strong>Bảng khai báo dao vật lý (trên máy)</strong>
+              <div class="nc-mh-sub">Khai báo đúng thứ tự ổ dao (T1..T12), đường kính &amp; tốc độ cắt thực tế trên máy CNC xưởng</div>
+            </div>
+          </div>
+          <div class="nc-full-actions">
+            <button id="btn-tool-add" class="nc-btn primary sm">+ Thêm dao</button>
+            <button id="btn-tool-reset" class="nc-btn sm">↺ Khôi phục mặc định xưởng</button>
+            <button id="btn-tool-save" class="nc-btn primary sm">💾 Lưu bảng dao</button>
+          </div>
+        </div>
+        <div class="nc-full-table-wrap">
+          <table class="nc-table">
+            <thead>
+              <tr>
+                <th style="width:52px;" title="Kéo thả để thay đổi thứ tự dao">STT</th>
+                <th>Tên dao</th>
+                <th style="width:68px;">Ổ dao (T)</th>
+                <th style="width:106px;">Loại dao</th>
+                <th style="width:72px;">Ø (mm)</th>
+                <th style="width:82px;">Bước (%)</th>
+                <th style="width:106px;">Độ sâu / lần cắt</th>
+                <th style="width:82px;">Tốc độ RPM</th>
+                <th style="width:86px;">Cắt F (mm/p)</th>
+                <th style="width:84px;">Hạ Z (mm/p)</th>
+                <th style="width:82px;">Giảm tốc F</th>
+                <th style="width:84px;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="tools-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MÀN HÌNH 6: QUẢN LÝ POST-PROCESSOR MÁY CNC XƯỞNG (FULL-PAGE)        -->
+    <!-- =================================================================== -->
+    <section id="view-posts" class="nc-view">
+      <div class="nc-full-shell">
+        <div class="nc-full-head">
+          <div class="nc-mh-title">
+            <span class="nc-logo sm" style="background:#2563eb;">P</span>
+            <div>
+              <strong>Quản lý Post-Processor Máy CNC Xưởng</strong>
+              <div class="nc-mh-sub">Tích hợp sẵn DUNG GIANG 4 -12 [LNC] 2, TA VAN CHINH, CNC TRUNG TAM • Hỗ trợ sửa &amp; nhập JSON Post</div>
+            </div>
+          </div>
+          <div class="nc-full-actions">
+            <button id="btn-post-dup" class="nc-btn sm">+ Nhân bản máy mới</button>
+            <button id="btn-post-import" class="nc-btn sm">📥 Nhập JSON Post</button>
+            <button id="btn-post-del" class="nc-btn danger sm">🗑 Xóa Post</button>
+            <button id="btn-post-save" class="nc-btn primary sm">💾 Lưu Post &amp; Sử dụng</button>
+          </div>
+        </div>
+        <div class="nc-post-full-layout">
+          <aside class="nc-post-sidebar">
+            <div class="nc-side-sec-title" style="margin-bottom:6px;">DANH SÁCH POST MÁY</div>
+            <div id="post-list-items" class="nc-post-list"></div>
+          </aside>
+          <div class="nc-post-form nc-post-form-full">
+            <div class="nc-form-row3">
+              <label>Tên Post máy CNC<input id="pf-name" type="text" class="nc-inp" /></label>
+              <label>Z an toàn (mm)<input id="pf-safez" type="number" class="nc-inp" /></label>
+              <label>Đuôi file<input id="pf-ext" type="text" class="nc-inp" /></label>
+            </div>
+            <div class="nc-form-row3">
+              <label>Bật trục (Spindle ON)<input id="pf-spon" type="text" class="nc-inp" /></label>
+              <label>Tắt trục (Spindle OFF)<input id="pf-spoff" type="text" class="nc-inp" /></label>
+              <label>Comment<input id="pf-cmt" type="text" class="nc-inp" placeholder="off hoặc ( ... )" /></label>
+            </div>
+            <div class="nc-form-row2">
+              <label>Bật hút / kẹp (Cool/Clamp ON)<input id="pf-coolon" type="text" class="nc-inp" /></label>
+              <label>Tắt hút / kẹp (Cool/Clamp OFF)<input id="pf-cooloff" type="text" class="nc-inp" /></label>
+            </div>
+            <label>Header (Đầu chương trình)
+              <textarea id="pf-header" rows="5" class="nc-code-inp"></textarea>
+            </label>
+            <label>Toolchange (Lệnh thay dao tự động ATC)
+              <textarea id="pf-tc" rows="5" class="nc-code-inp"></textarea>
+            </label>
+            <label>Footer (Cuối chương trình &amp; Về gốc đỗ)
+              <textarea id="pf-footer" rows="5" class="nc-code-inp"></textarea>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MÀN HÌNH 7: CÀI ĐẶT CHUNG & CHỐNG BAY VÁN KIỂU N2G (FULL-PAGE)       -->
+    <!-- =================================================================== -->
+    <section id="view-settings" class="nc-view">
+      <div class="nc-set-shell">
+        <aside class="nc-set-sidebar">
+          <button class="nc-set-nav active" data-set-sub="general" type="button">Cài đặt chung</button>
+          <button class="nc-set-nav" data-set-sub="antifly" type="button">Chống bay ván</button>
+          <button class="nc-set-nav" data-set-sub="workzone" type="button">Vùng gia công</button>
+          <button class="nc-set-nav" data-set-sub="ignored" type="button">Layer bỏ qua</button>
+        </aside>
+
+        <main class="nc-set-main">
+          <div class="nc-set-topbar">
+            <strong id="set-sub-title">Cài đặt chung</strong>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span id="ms-save-status" style="display:none;font-size:12px;font-weight:700;color:#15803d;background:#dcfce7;border:1px solid #86efac;padding:3px 10px;border-radius:999px;">✔ Đã lưu thành công!</span>
+              <button id="btn-ms-save" class="nc-btn primary sm" type="button">✓ Lưu &amp; Áp dụng</button>
+            </div>
+          </div>
+
+          <!-- MỤC 1: CÀI ĐẶT CHUNG -->
+          <div id="set-pane-general" class="nc-set-pane active">
+            <div class="nc-set-row">
+              <div class="nc-set-lbl">
+                <strong>Cỡ chữ giao diện</strong>
+                <span>Thay đổi kích thước chữ toàn bộ cửa sổ CAM</span>
+              </div>
+              <div class="nc-set-ctrl">
+                <div class="nc-set-inline">
+                  <input id="ms-fontsize" type="range" min="11" max="15" step="1" value="12" style="width:160px;accent-color:#16a34a;" />
+                  <b id="ms-fontsize-lbl">12px</b>
+                </div>
+                <div class="nc-set-chips" style="margin-top:6px;">
+                  <button class="nc-chip-btn" data-fsize="11" type="button">Nhỏ</button>
+                  <button class="nc-chip-btn" data-fsize="12" type="button">Vừa</button>
+                  <button class="nc-chip-btn" data-fsize="13" type="button">Lớn</button>
+                  <button class="nc-chip-btn" data-fsize="14" type="button">Rất lớn</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="nc-set-row">
+              <div class="nc-set-lbl">
+                <strong>Đặt tên File Gcode</strong>
+                <span>Cấu trúc tên file xuất</span>
+              </div>
+              <div class="nc-set-ctrl">
+                <label class="nc-set-chk">
+                  <input id="ms-custom-naming" type="checkbox" checked />
+                  <span><b>Dùng cấu trúc tên tùy chỉnh</b></span>
+                </label>
+
+                <div id="ms-naming-custom-box" class="nc-naming-builder">
+                  <div class="nc-naming-slots-row">
+                    <select id="ms-slot-0" class="nc-select nc-slot-sel"></select>
+                    <input id="ms-sep-0" class="nc-inp nc-sep-inp" type="text" maxlength="4" value="_" title="Ký tự ngăn cách 1" />
+                    <select id="ms-slot-1" class="nc-select nc-slot-sel"></select>
+                    <input id="ms-sep-1" class="nc-inp nc-sep-inp" type="text" maxlength="4" value="_" title="Ký tự ngăn cách 2" />
+                    <select id="ms-slot-2" class="nc-select nc-slot-sel"></select>
+                    <input id="ms-sep-2" class="nc-inp nc-sep-inp" type="text" maxlength="4" value="_" title="Ký tự ngăn cách 3" />
+                    <select id="ms-slot-3" class="nc-select nc-slot-sel"></select>
+                  </div>
+                </div>
+
+                <div id="ms-naming-basic-box" style="display:none;margin-top:8px;">
+                  <select id="ms-naming" class="nc-select" style="width:360px;">
+                    <option value="material">Màu sắc &amp; Độ dày + STT tấm (Nau_17.5mm_01.nc...)</option>
+                    <option value="sheet">Theo số thứ tự tấm (sheet-01.nc, sheet-02.nc...)</option>
+                  </select>
+                </div>
+
+                <label class="nc-set-chk" style="margin-top:10px;">
+                  <input id="ms-strip-accent" type="checkbox" checked />
+                  <span>Xóa dấu tiếng Việt</span>
+                </label>
+
+                <div class="nc-set-inline nc-face-row" style="margin-top:10px;">
+                  <span class="nc-face-lbl">Mặt 1 (chưa lật):</span>
+                  <input id="ms-suffix-m1" class="nc-inp sm nc-face-inp" type="text" value="1" />
+                  <span class="nc-face-lbl" style="margin-left:10px;">Mặt 2 (lật mặt):</span>
+                  <input id="ms-suffix-m2" class="nc-inp sm nc-face-inp" type="text" value="2" />
+                </div>
+
+                <div class="nc-naming-preview-wrap">
+                  <div class="nc-naming-preview-lbl">Ví dụ:</div>
+                  <div class="nc-naming-preview-box">
+                    <code id="ms-naming-preview-1">001_Nau_van_soi_17.5mm_1.nc</code>
+                    <span class="nc-naming-preview-tag">2 mặt • Mặt 1</span>
+                  </div>
+                  <div class="nc-naming-preview-box">
+                    <code id="ms-naming-preview-2">001_Nau_van_soi_17.5mm_2.nc</code>
+                    <span class="nc-naming-preview-tag flip">2 mặt • Mặt 2</span>
+                  </div>
+                  <div class="nc-naming-preview-box">
+                    <code id="ms-naming-preview-single">002_Nau_van_soi_7mm.nc</code>
+                    <span class="nc-naming-preview-tag single">Tấm 1 mặt</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="nc-set-row">
+              <div class="nc-set-lbl">
+                <strong>Cấu trúc thư mục</strong>
+                <span>Tự động tạo thư mục con khi xuất nhiều tấm</span>
+              </div>
+              <div class="nc-set-ctrl">
+                <label class="nc-set-chk">
+                  <input id="ms-split-color" type="checkbox" />
+                  <span>Tách theo màu ván</span>
+                </label>
+                <label class="nc-set-chk" style="margin-top:6px;">
+                  <input id="ms-split-thk" type="checkbox" />
+                  <span>Tách theo độ dày ván</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="nc-set-row">
+              <div class="nc-set-lbl">
+                <strong>Nhập / Xuất dữ liệu</strong>
+                <span>Sao lưu toàn bộ bảng dao, cấu hình dao, Post &amp; cài đặt sang máy khác</span>
+              </div>
+              <div class="nc-set-ctrl">
+                <div class="nc-set-inline">
+                  <button id="btn-cfg-export-all" class="nc-btn sm" type="button">📤 Xuất dữ liệu</button>
+                  <button id="btn-cfg-import-all" class="nc-btn sm" type="button">📥 Nhập dữ liệu</button>
+                  <input id="inp-cfg-import-all" type="file" accept=".json" style="display:none;" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MỤC 2: CHỐNG BAY VÁN (CHUẨN N2G) -->
+          <div id="set-pane-antifly" class="nc-set-pane">
+            <div class="nc-set-sec-h">HƯỚNG CẮT</div>
+            <div class="nc-dir-toggle-row">
+              <button id="btn-cutdir-ccw" class="nc-dir-btn" data-cutdir="ccw" type="button">↺ Ngược chiều</button>
+              <button id="btn-cutdir-cw" class="nc-dir-btn active" data-cutdir="cw" type="button">↻ Thuận chiều</button>
+            </div>
+
+            <div class="nc-set-sec-h" style="margin-top:18px;">CHỐNG VĂNG</div>
+            <div class="nc-set-stack">
+              <label class="nc-set-chk">
+                <input id="ms-antifly-on" type="checkbox" checked />
+                <span><b>Bật chống văng</b></span>
+              </label>
+              <label class="nc-set-chk">
+                <input id="ms-two-pass-last" type="checkbox" />
+                <span>Cắt 2 lần cạnh cuối</span>
+              </label>
+              <div class="nc-set-inline">
+                <span style="min-width:130px;">Ngưỡng tấm nhỏ:</span>
+                <input id="ms-small-thresh" class="nc-inp sm" type="number" step="10" min="50" value="300" style="width:90px;" />
+                <span>mm</span>
+              </div>
+              <div class="nc-set-inline">
+                <span style="min-width:130px;">Offset lần 1:</span>
+                <input id="ms-offset-pass1" class="nc-inp sm" type="number" step="0.5" min="0" value="2.5" style="width:90px;" />
+                <span>mm</span>
+              </div>
+              <label class="nc-set-chk">
+                <input id="ms-slowdown-on" type="checkbox" checked />
+                <span>Giảm tốc gần đích (50%)</span>
+              </label>
+              <div class="nc-set-inline">
+                <span style="min-width:130px;">Đoạn giảm tốc cuối:</span>
+                <input id="ms-slowmm" class="nc-inp sm" type="number" step="10" min="0" value="100" style="width:90px;" />
+                <span>mm</span>
+              </div>
+            </div>
+
+            <div class="nc-set-sec-h" style="margin-top:18px;">ĐIỂM XUỐNG DAO</div>
+            <div class="nc-set-stack">
+              <label class="nc-set-chk">
+                <input id="ms-lead-back" type="checkbox" />
+                <span>Lùi điểm xuống dao</span>
+              </label>
+              <div class="nc-set-inline">
+                <span style="min-width:130px;">Lùi lại:</span>
+                <input id="ms-lead-back-mm" class="nc-inp sm" type="number" step="5" min="0" value="20" style="width:90px;" />
+                <span>mm</span>
+                <span style="margin-left:10px;">Chỉ dịch chuyển khi dài hơn:</span>
+                <input id="ms-lead-min-mm" class="nc-inp sm" type="number" step="1" min="0" value="5" style="width:76px;" />
+                <span>mm</span>
+              </div>
+              <label class="nc-set-chk">
+                <input id="ms-end-long-edge" type="checkbox" checked />
+                <span><b>Kết thúc ở cạnh dài</b> — ưu tiên cắt cạnh dài cuối cùng để tấm vẫn được giữ chắc</span>
+              </label>
+              <label class="nc-set-chk">
+                <input id="ms-avoid-arc" type="checkbox" checked />
+                <span><b>Tránh đoạn cong</b> — dời điểm xuống dao sang cạnh thẳng gần nhất</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- MỤC 3: VÙNG GIA CÔNG -->
+          <div id="set-pane-workzone" class="nc-set-pane">
+            <div class="nc-set-row">
+              <div class="nc-set-lbl">
+                <strong>Gốc tọa độ Z = 0 trên máy CNC</strong>
+                <span>Chọn chuẩn đặt gốc Z của máy xưởng</span>
+              </div>
+              <div class="nc-set-ctrl">
+                <select id="ms-zmode" class="nc-select" style="width:380px;">
+                  <option value="bed">Mặt bàn máy Z = 0 (Mặt ván = +Độ dày — chuẩn xưởng)</option>
+                  <option value="top">Mặt trên tấm ván Z = 0 (Ăn âm xuống -Z)</option>
+                </select>
+              </div>
+            </div>
+            <div class="nc-set-row">
+              <div class="nc-set-lbl">
+                <strong>Cắt âm mặt bàn (mm)</strong>
+                <span>Độ sâu cắt xuyên âm xuống mặt bàn để đứt sạch phôi</span>
+              </div>
+              <div class="nc-set-ctrl">
+                <input id="ms-thru" type="number" step="0.05" min="0" max="2" class="nc-inp sm" style="width:120px;" value="0.05" />
+              </div>
+            </div>
+            <div class="nc-set-row">
+              <div class="nc-set-lbl">
+                <strong>Số lần xuống dao cắt tấm</strong>
+                <span>Số pass mặc định khi cắt đứt biên dạng chi tiết</span>
+              </div>
+              <div class="nc-set-ctrl">
+                <input id="ms-passes" type="number" min="1" max="5" class="nc-inp sm" style="width:120px;" value="1" />
+              </div>
+            </div>
+          </div>
+
+          <!-- MỤC 4: LAYER BỎ QUA -->
+          <div id="set-pane-ignored" class="nc-set-pane">
+            <div class="nc-set-sec-h">CÁC LAYER THAM CHIẾU (TỰ ĐỘNG BỎ QUA KHI XUẤT G-CODE)</div>
+            <div id="set-ignored-list" class="nc-set-stack" style="margin-top:8px;"></div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 1B: CHỈNH SỬA CHI TIẾT 1 DAO VẬT LÝ (CHUẨN N2G)               -->
+    <!-- =================================================================== -->
+    <div id="modal-tool-edit" class="nc-modal-backdrop" style="display:none;z-index:120;">
+      <div class="nc-modal md" style="width:640px;">
+        <div class="nc-modal-head">
+          <div class="nc-mh-title">
+            <strong>Chỉnh sửa dao</strong>
+            <span id="te-badge" class="nc-te-badge">T4 D5</span>
+          </div>
+          <button class="nc-icon-close" data-close-modal="modal-tool-edit">✕</button>
+        </div>
+
+        <div class="nc-modal-body nc-te-body">
+          <div class="nc-form-row2">
+            <label>Số dao (T)
+              <input id="te-num" type="number" min="1" max="99" class="nc-inp" />
+            </label>
+            <label>Tên dao
+              <input id="te-name" type="text" class="nc-inp" />
+            </label>
+          </div>
+
+          <div class="nc-form-row2">
+            <label>Đường kính (mm)
+              <input id="te-dia" type="number" step="0.5" min="1" class="nc-inp" />
+            </label>
+            <label>Kiểu dao
+              <select id="te-type" class="nc-select" style="width:100%;height:32px;">
+                <option value="endmill">Dao cắt</option>
+                <option value="mill">Dao phay</option>
+                <option value="drill">Dao khoan</option>
+                <option value="vbit">Dao chữ V</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="nc-form-row2">
+            <label>Bước (%)
+              <input id="te-stepover" type="number" min="10" max="100" step="5" class="nc-inp" />
+            </label>
+            <label>Độ sâu tối đa mỗi lần hạ dao (mm)
+              <input id="te-passdepth" type="number" min="1" max="60" step="1" class="nc-inp" />
+            </label>
+          </div>
+
+          <div class="nc-form-row2">
+            <label>Tốc độ trục (RPM)
+              <input id="te-rpm" type="number" step="500" min="1000" class="nc-inp" />
+            </label>
+            <label>Feed cắt (mm/ph)
+              <input id="te-feed" type="number" step="500" min="200" class="nc-inp" />
+            </label>
+          </div>
+
+          <div class="nc-form-row2">
+            <label>Feed hạ Z (mm/ph)
+              <input id="te-plunge" type="number" step="500" min="100" class="nc-inp" />
+            </label>
+            <label>Lệnh bật trục
+              <input id="te-spon" type="text" class="nc-inp" placeholder="Trống = mặc định post" />
+            </label>
+          </div>
+
+          <div class="nc-form-row2">
+            <label>Lệnh tắt trục
+              <input id="te-spoff" type="text" class="nc-inp" placeholder="Trống = mặc định post" />
+            </label>
+            <label>Giảm tốc đoạn cuối (mm/ph)
+              <input id="te-slowfeed" type="number" step="500" min="200" class="nc-inp" />
+            </label>
+          </div>
+
+          <label>Ghi chú / tính năng của dao
+            <input id="te-note" type="text" class="nc-inp" placeholder="Chèn vào {tool_notes} / Hiển thị ngắn trên đầu phay" />
+          </label>
+
+          <div class="nc-form-foot" style="margin-top:8px;">
+            <div class="nc-top-spacer"></div>
+            <button class="nc-btn" data-close-modal="modal-tool-edit">Hủy</button>
+            <button id="btn-te-apply" class="nc-btn primary">Áp dụng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2B: NHẬP JSON POST -->
+    <div id="modal-post-json" class="nc-modal-backdrop" style="display:none;">
+      <div class="nc-modal md">
+        <div class="nc-modal-head">
+          <strong>📥 Nhập cấu trúc JSON Post-Processor</strong>
+          <button class="nc-icon-close" data-close-modal="modal-post-json">✕</button>
+        </div>
+        <div class="nc-modal-body">
+          <p class="nc-muted-txt">Dán 1 object hoặc mảng JSON <code>[...]</code> các bộ Post máy CNC vào ô bên dưới:</p>
+          <textarea id="pj-json-inp" rows="12" class="nc-code-inp" placeholder='[{"name":"MAY CNC","header":"...","toolchange":"...","footer":"..."}]'></textarea>
+          <div class="nc-form-foot" style="margin-top:10px;">
+            <button class="nc-btn" data-close-modal="modal-post-json">Hủy</button>
+            <button id="btn-pj-apply" class="nc-btn primary">Nạp Post vào xưởng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: GÁN DAO & ĐỘ SÂU CHO 1 LAYER -->
+    <div id="modal-layer" class="nc-modal-backdrop" style="display:none;">
+      <div class="nc-modal sm">
+        <div class="nc-modal-head">
+          <strong id="ml-title">Cấu hình Layer CNC</strong>
+          <button class="nc-icon-close" data-close-modal="modal-layer">✕</button>
+        </div>
+        <div class="nc-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+          <label class="nc-switch-row">
+            <span>Bật gia công Layer này</span>
+            <input id="ml-enabled" type="checkbox" checked />
+          </label>
+          <label>Chọn Dao vật lý (T)
+            <select id="ml-tool" class="nc-select" style="width:100%;margin-top:4px;"></select>
+          </label>
+          <label>Kiểu gia công
+            <select id="ml-strat" class="nc-select" style="width:100%;margin-top:4px;">
+              <option value="drill">Khoan (Drill)</option>
+              <option value="pocket">Hạ nền / Rãnh</option>
+              <option value="outside">Cắt ngoài</option>
+              <option value="inside">Cắt trong</option>
+              <option value="on">Trên đường (Cắt giữa)</option>
+            </select>
+          </label>
+          <label id="ml-cutdir-wrap">Hướng cắt
+            <select id="ml-cutdir" class="nc-select" style="width:100%;margin-top:4px;"></select>
+          </label>
+          <label class="nc-switch-row">
+            <span>Cắt xuyên hết ván (mặc định Z+0.05)</span>
+            <input id="ml-through" type="checkbox" />
+          </label>
+          <label id="ml-depth-wrap">Độ sâu xuống dao (số mm hoặc Z+ / Z−)
+            <input id="ml-depth" type="text" class="nc-inp" style="margin-top:4px;" placeholder="VD: 12.5 | Z+0.1 | Z-1" />
+            <small style="display:block;margin-top:3px;color:#64748b;font-size:10.5px;">
+              Số thường: từ mặt trên ván • <b>Z+1</b>: xuyên qua mặt bàn 1mm • <b>Z-1</b>: cách mặt bàn 1mm
+            </small>
+          </label>
+          <div class="nc-form-foot" style="margin-top:6px;">
+            <button class="nc-btn" data-close-modal="modal-layer">Hủy</button>
+            <button id="btn-ml-save" class="nc-btn primary">💾 Lưu Layer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST THÔNG BÁO -->
+    <div id="nc-toast" class="nc-toast" style="display:none;"></div>
+  </div>
+
+  <script src="web_api.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

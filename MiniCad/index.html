@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniCAD — CAD 3D &amp; CNC Nội Thất</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="MiniCAD" class="brand-logo" style="width:30px;height:30px;padding:0;background:transparent;border-radius:6px;display:block;" />
+        <div class="brand-text">
+          <strong>MiniCAD</strong>
+          <span>CAD 3D &amp; CNC • <em id="wasm-status">WASM...</em></span>
+        </div>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <div class="tb-group">
+        <div class="dropdown">
+          <button id="btn-file-menu" class="tbtn dropdown-trigger" title="Quản lý tệp dự án">Tệp ▾</button>
+          <div id="menu-file" class="dropdown-menu">
+            <button class="dd-item" data-file-act="new"><span>📄 Tạo mới</span><small>Trống</small></button>
+            <button class="dd-item" data-file-act="open"><span>📂 Mở file (.minicad / .minidraw)...</span><small>Ctrl+O</small></button>
+            <div class="dd-sep"></div>
+            <button class="dd-item" data-file-act="save"><span>💾 Lưu (.minicad)</span><small>Ctrl+S</small></button>
+            <button class="dd-item" data-file-act="save-as"><span>💾 Lưu thành...</span><small>Ctrl+Shift+S</small></button>
+            <div class="dd-sep"></div>
+            <button class="dd-item" data-file-act="export-skmini"><span>⬇ Xuất .skmini.json</span><small>SketchUp</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <div class="tb-group">
+        <button id="btn-undo" class="tbtn" title="Hoàn tác (Ctrl+Z)" disabled>↶ Hoàn tác</button>
+        <button id="btn-redo" class="tbtn" title="Làm lại (Ctrl+Y)" disabled>↷ Làm lại</button>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <div class="tb-group" title="Góc nhìn chuẩn SketchUp">
+        <button class="tbtn" data-cam="iso">Iso</button>
+        <button class="tbtn" data-cam="front">Trước</button>
+        <button class="tbtn" data-cam="back">Sau</button>
+        <button class="tbtn" data-cam="left">Trái</button>
+        <button class="tbtn" data-cam="right">Phải</button>
+        <button class="tbtn" data-cam="top">Trên</button>
+        <button id="btn-zoom-extents" class="tbtn" title="Vừa khít mô hình (Shift+Z)">⤢ Vừa khung</button>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <div class="tb-group">
+        <button id="btn-proj-persp" class="tbtn active" title="Chiếu phối cảnh (Perspective)">Phối cảnh</button>
+        <button id="btn-proj-ortho" class="tbtn" title="Chiếu song song (Parallel Projection)">Song song</button>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <div class="tb-group">
+        <button id="btn-xray" class="tbtn" title="Chế độ nhìn xuyên thấu (Alt+X)">X-Ray</button>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="tb-group">
+        <!-- Menu Khối Solid / Boolean / Group -->
+        <div class="dropdown">
+          <button id="btn-solid-menu" class="tbtn dropdown-trigger" title="Công cụ Boolean & Group">Khối Solid ▾</button>
+          <div id="menu-solid" class="dropdown-menu align-right">
+            <div class="dd-sec">Boolean WASM (Chọn ≥ 2 khối)</div>
+            <button class="dd-item" data-act="bool-subtract"><span>✂ Trừ khối (Subtract)</span><small>Khối 1 − Khối 2</small></button>
+            <button class="dd-item" data-act="bool-union"><span>⊕ Hợp khối (Union)</span><small>Gộp 1 khối</small></button>
+            <button class="dd-item" data-act="bool-intersect"><span>⊗ Giao khối (Intersect)</span><small>Lấy phần chung</small></button>
+            <div class="dd-sep"></div>
+            <div class="dd-sec">Group (Chuột phải cho Component)</div>
+            <button class="dd-item" data-act="group-make"><span>▣ Make Group</span><small>Ctrl+G</small></button>
+            <button class="dd-item" data-act="group-explode"><span>◫ Tách Group (Explode)</span><small>Ctrl+E</small></button>
+          </div>
+        </div>
+
+        <input id="file-open-input" type="file" accept=".json,.minidraw,.minicad" style="display:none;" />
+      </div>
+    </header>
+
+    <!-- THANH CÔNG CỤ DÍNH DƯỚI MENU — 1 HÀNG THẲNG GỒM 3 PHÂN VÙNG ICON GỌN ĐẸP -->
+    <div id="sx-cnc-toolbar" class="sx-toolbar-dock" title="Bộ công cụ Dựng Hình • Tem nhãn • Nesting">
+      <!-- PHÂN VÙNG 1: DỰNG HÌNH -->
+      <div class="sx-cnc-toolbar sx-pill-group">
+        <span class="sx-tb-brand">Dựng Hình</span>
+        <button class="sx-tb-btn" data-sx-tool="studio" title="Thư viện mẫu tủ">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1.5"/><line x1="12" y1="3" x2="12" y2="16"/><line x1="3" y1="16" x2="21" y2="16"/><circle cx="10" cy="9.5" r="0.8" fill="currentColor"/><circle cx="14" cy="9.5" r="0.8" fill="currentColor"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="divide" title="Chia ván">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1.5"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="10" x2="12" y2="21"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="edge" title="Dán cạnh (Alt+A)">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 5.5h16" stroke="#ec4899" stroke-width="3.2"/><path d="M5.5 4v16" stroke="#ec4899" stroke-width="3.2"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="cam" title="Rải Cam &amp; Chốt">
+          <svg viewBox="0 0 24 24"><circle cx="8.5" cy="12" r="4.5"/><circle cx="8.5" cy="12" r="1.4" fill="currentColor"/><line x1="13" y1="12" x2="17" y2="12"/><circle cx="19" cy="12" r="2.2"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="chancho" title="Mộng Chân Chó">
+          <svg viewBox="0 0 24 24"><path d="M3 5h18v6h-6v8h-6v-8H3z"/><circle cx="9" cy="11" r="1.1" fill="#f5c443" stroke="none"/><circle cx="15" cy="11" r="1.1" fill="#f5c443" stroke="none"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="khau" title="Khấu Âm Dương">
+          <svg viewBox="0 0 24 24"><path d="M3 9h7v3h4V9h7v6h-7v-3h-4v3H3z"/><path d="M9 3h6v6h-2v6h2v6H9v-6h2V9H9z"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="trim" title="Khấu ván">
+          <svg viewBox="0 0 24 24"><path d="M3 6h11v6h6v8H3z" fill="rgba(148,163,184,0.35)"/><rect x="13" y="4" width="8" height="8" rx="1" fill="rgba(250,204,21,0.85)" stroke="#eab308"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="khudao" title="Khử dao góc trong">
+          <svg viewBox="0 0 24 24"><path d="M4 4h6v10h10v6H4z"/><circle cx="10.5" cy="13.5" r="3.4" stroke="#38bdf8" stroke-width="2.2" fill="rgba(56,189,248,0.28)"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="groove" title="Bào rãnh CNC">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="16" fill="rgba(245,196,67,0.4)" stroke="#f5c443" stroke-width="1.8"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="hinge" title="Gắn bản lề (ABF_BLE)">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1.5"/><circle cx="11" cy="12" r="4.8" stroke="#c084fc" stroke-width="2" fill="rgba(168,85,247,0.28)"/><circle cx="15.5" cy="7.2" r="1.3" fill="#facc15" stroke="none"/><circle cx="15.5" cy="16.8" r="1.3" fill="#facc15" stroke="none"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="bend" title="Bo góc &amp; Trải mặt uốn cong (ABF_XE_RANH)">
+          <svg viewBox="0 0 24 24"><path d="M4 20V5h9a7 7 0 0 1 7 7v8H4z" fill="rgba(245,196,67,0.16)" stroke="currentColor" stroke-width="1.8"/><path d="M13 5a7 7 0 0 1 7 7" stroke="#f5c443" stroke-width="2.4" fill="none"/><line x1="15" y1="8.5" x2="15" y2="19" stroke="#f5c443" stroke-width="1.2" stroke-dasharray="2 2"/><line x1="17.5" y1="10.5" x2="17.5" y2="19" stroke="#f5c443" stroke-width="1.2" stroke-dasharray="2 2"/></svg>
+        </button>
+      </div>
+
+      <!-- PHÂN VÙNG 2: TEM NHÃN CNC -->
+      <div class="sx-cnc-toolbar sx-pill-group">
+        <span class="sx-tb-brand sx-brand-label">Tem nhãn</span>
+        <button class="sx-tb-btn" data-sx-tool="auto-label" title="Gắn tem 3D (Alt+L)">
+          <svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="grain-rot" disabled title="Xoay tem 90°">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/><path d="M8 12h7m-2-2.5L15.5 12 13 14.5"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="flip-label" disabled title="Đảo mặt tem">
+          <svg viewBox="0 0 24 24"><path d="M8 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M16 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><line x1="12" y1="2" x2="12" y2="22" stroke-dasharray="2.5 2.5"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="refresh-labels" title="Cập nhật tem">
+          <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="toggle-labels" title="Ẩn / Hiện tem">
+          <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+
+      <!-- PHÂN VÙNG 3: NESTING & XUẤT -->
+      <div class="sx-cnc-toolbar sx-pill-group">
+        <span class="sx-tb-brand sx-brand-nest">Nesting</span>
+        <button class="sx-tb-btn accent" data-sx-tool="nesting" title="Nesting 2D">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1.5"/><line x1="11" y1="3" x2="11" y2="21"/><line x1="11" y1="12" x2="21" y2="12"/><line x1="3" y1="15" x2="11" y2="15"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="nesting-edit" title="Sửa Nesting 3D">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><path d="M14 14l5 5m0-3v3h-3"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>
+        </button>
+        <button class="sx-tb-btn" data-sx-tool="export-skp" title="Xuất SketchUp">
+          <svg viewBox="0 0 24 24"><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </button>
+      </div>
+
+      <!-- CỤM 2 NÚT STUDIO XỊN NGOÀI CÙNG BÊN PHẢI: XUẤT G-CODE (.NC) & XUẤT BẢN VẼ PDF - WEB 3D -->
+      <div class="sx-drawing-studio-wrap">
+        <button class="sx-btn-nc-pro" data-sx-tool="nc-studio" title="Mở CAM Studio Xuất G-Code (.NC) • Bảng Dao Vật Lý • Post Máy Xưởng • Mô Phỏng Đường Dao (Ctrl+Shift+G)">
+          <span class="sx-pro-shine"></span>
+          <svg viewBox="0 0 24 24" class="sx-pro-ico" aria-hidden="true">
+            <path d="M9 3h6v4l-2 2.5V15l-1 2.5L11 15V9.5L9 7V3z"/>
+            <path d="M4 20h16"/>
+            <path d="M6.5 17.5L9 20m6-2.5L17.5 20"/>
+            <circle cx="19" cy="6" r="2.6" fill="#fde047" stroke="none"/>
+          </svg>
+          <span class="sx-pro-label">Xuất G-Code</span>
+          <span class="sx-pro-tag">NC</span>
+        </button>
+
+        <button class="sx-btn-drawing-pro" data-sx-tool="drawing-studio" title="Mở Studio Xuất Layout PDF A4 &amp; WEB View 3D Tương Tác (Ctrl+Shift+P)">
+          <span class="sx-pro-shine"></span>
+          <svg viewBox="0 0 24 24" class="sx-pro-ico" aria-hidden="true">
+            <path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z"/>
+            <path d="M12 2.5v9.5m0 0L20 7m-8 5L4 7"/>
+            <circle cx="19" cy="18.5" r="3" fill="#fbbf24" stroke="none"/>
+          </svg>
+          <span class="sx-pro-label">Xuất Layout</span>
+          <span class="sx-pro-tag">WEB View</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="workspace">
+      <!-- LEFT TOOL PALETTE (Đã bỏ Xoay/Kéo thừa, thêm Gắn Tem K) -->
+      <aside class="tool-rail">
+        <div class="rail-section">
+          <div class="rail-title">CHỌN</div>
+          <button class="tool-btn active" data-tool="select" title="Chọn đối tượng">
+            <svg viewBox="0 0 24 24"><path d="M5 3l14 9-6.5 1.6L10 20 5 3z"/></svg>
+            <span>Chọn</span>
+            <kbd data-kbd-for="tool:select">Space</kbd>
+          </button>
+          <button class="tool-btn" data-tool="eraser" title="Cục tẩy xóa nhanh">
+            <svg viewBox="0 0 24 24"><path d="M20 20H8l-5-5 11-11 7 7-6 6"/><path d="M9 9l6 6"/></svg>
+            <span>Tẩy</span>
+            <kbd data-kbd-for="tool:eraser">E</kbd>
+          </button>
+          <button class="tool-btn" data-tool="paint" title="Đổ màu / Vật liệu">
+            <svg viewBox="0 0 24 24"><path d="M19 11l-8-8-8.5 8.5a2.1 2.1 0 000 3l5 5a2.1 2.1 0 003 0L19 11z"/><path d="M5 11h14"/><path d="M20 14.5s2 2.2 2 3.5a2 2 0 11-4 0c0-1.3 2-3.5 2-3.5z"/></svg>
+            <span>Tô màu</span>
+            <kbd data-kbd-for="tool:paint">B</kbd>
+          </button>
+        </div>
+
+        <div class="rail-sep"></div>
+
+        <div class="rail-section">
+          <div class="rail-title">DỰNG</div>
+          <button class="tool-btn" data-tool="line" title="Vẽ cạnh & Mặt đa giác kín">
+            <svg viewBox="0 0 24 24"><path d="M4 20L20 4"/><circle cx="4" cy="20" r="1.5"/><circle cx="20" cy="4" r="1.5"/></svg>
+            <span>Line</span>
+            <kbd data-kbd-for="tool:line">L</kbd>
+          </button>
+          <button class="tool-btn" data-tool="rect" title="Vẽ hình chữ nhật — gõ W,D + Enter">
+            <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>
+            <span>Rect</span>
+            <kbd data-kbd-for="tool:rect">R</kbd>
+          </button>
+          <button class="tool-btn" data-tool="pushpull" title="Đẩy / Kéo khối & Khoét rãnh / Đục lỗ xuyên tấm">
+            <svg viewBox="0 0 24 24"><path d="M4 16l8-4 8 4-8 4-8-4zm8-12v8m0-8l-3 3m3-3l3 3"/></svg>
+            <span>Push</span>
+            <kbd data-kbd-for="tool:pushpull">P</kbd>
+          </button>
+          <button class="tool-btn" data-tool="offset" title="Tạo biên dạng song song (Offset)">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="7" y="8" width="10" height="8" rx="0.5"/></svg>
+            <span>Offset</span>
+            <kbd data-kbd-for="tool:offset">F</kbd>
+          </button>
+        </div>
+
+        <div class="rail-sep"></div>
+
+        <div class="rail-section">
+          <div class="rail-title">SỬA</div>
+          <button class="tool-btn" data-tool="move" title="Di chuyển / Copy (Ctrl) / Mảng (*N, /N)">
+            <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg>
+            <span>Move</span>
+            <kbd data-kbd-for="tool:move">M</kbd>
+          </button>
+          <button class="tool-btn" data-tool="rotate" title="Xoay đối tượng theo thước đo độ">
+            <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 10-2.3 5.7M20 6v6h-6"/></svg>
+            <span>Rotate</span>
+            <kbd data-kbd-for="tool:rotate">Q</kbd>
+          </button>
+          <button class="tool-btn" data-tool="scale" title="Co giãn kích thước & Lật đối xứng -1">
+            <svg viewBox="0 0 24 24"><rect x="4" y="10" width="10" height="10"/><path d="M14 10l6-6m0 0h-5m5 0v5"/></svg>
+            <span>Scale</span>
+            <kbd data-kbd-for="tool:scale">S</kbd>
+          </button>
+        </div>
+
+        <div class="rail-sep"></div>
+
+        <div class="rail-section">
+          <div class="rail-title">ĐO / TEM</div>
+          <button class="tool-btn" data-tool="tape" title="Thước đo & Kéo đường gióng song song">
+            <svg viewBox="0 0 24 24"><path d="M3 17l14-14 4 4L7 21H3v-4zm5-1l2-2m1-1l2-2m1-1l2-2"/></svg>
+            <span>Thước</span>
+            <kbd data-kbd-for="tool:tape">T</kbd>
+          </button>
+          <button class="tool-btn" data-tool="label" title="Gắn Tem nhãn 3D trực tiếp lên mặt ván">
+            <svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><circle cx="7" cy="7" r="1.5"/></svg>
+            <span>Tem</span>
+            <kbd data-kbd-for="tool:label">K</kbd>
+          </button>
+        </div>
+      </aside>
+
+      <!-- 3D VIEWPORT -->
+      <main id="viewport-container" class="viewport-container">
+        <!-- THANH CÔNG CỤ NHỎ SỬA VÙNG NESTING TRỰC TIẾP TRONG 3D (CHỈ HIỆN KHI MỞ KHÓA TOOL SỬA NESTING) -->
+        <div id="sx-nest-edit-bar" class="sx-nest-edit-bar" style="display:none;">
+          <span class="sx-neb-badge">🔓 Sửa Nesting</span>
+          <span id="sx-neb-info" class="sx-neb-info">Click chọn tấm • Kéo xếp tự do / đổi tờ • Tab xoay 90° CW</span>
+          <div class="sx-tb-sep"></div>
+          <button class="sx-tb-btn" data-neb-act="top-down" title="Căn lại góc nhìn phẳng Top-Down bao quát toàn bộ vùng Nesting">🎯 Top-Down</button>
+          <button class="sx-tb-btn" data-neb-act="rotate-cw" title="Xoay tấm đang chọn 90° theo chiều kim đồng hồ (Tab)">↻ Xoay 90° (Tab)</button>
+          <button class="sx-tb-btn" data-neb-act="focus-3d" title="Phóng tới tấm tương ứng trên tủ 3D">👁 Soi tấm 3D</button>
+          <button class="sx-tb-btn" data-neb-act="add-sheet" title="Thêm 1 tờ ván trống vào nhóm hiện tại để chuyển tấm sang">+ Tờ trống</button>
+          <button class="sx-tb-btn" data-neb-act="clean-sheets" title="Xóa các tờ ván đang trống">🧹 Xóa tờ trống</button>
+          <button class="sx-tb-btn" data-neb-act="toggle-vis" title="Ẩn / Hiện vùng Nesting trên khung vẽ 3D">👁 Ẩn/Hiện</button>
+          <button class="sx-tb-btn accent" data-neb-act="export-nc" title="Xuất G-Code (.nc) chạy máy CNC theo đúng Post xưởng & bố cục đã sửa">⚙️ Xuất NC</button>
+          <button class="sx-tb-btn accent" data-neb-act="export-dxf" title="Xuất DXF theo đúng bố cục Nesting đã chỉnh sửa">📤 Xuất DXF</button>
+          <button class="sx-tb-btn" data-neb-act="exit" title="Khóa lại vùng Nesting & quay về chế độ chọn (Esc)">✕ Khóa &amp; Thoát</button>
+        </div>
+
+        <!-- BẢNG CÀI ĐẶT MẪU BÀO RÃNH (BÊN TRÁI KIỂU ZSU) -->
+        <div id="sx-groove-presets" class="sx-groove-presets" style="display:none;">
+          <div class="sx-gp-head">
+            <span>Cài đặt mẫu</span>
+            <span class="sx-gp-caret">▾</span>
+          </div>
+          <div id="sx-gp-list" class="sx-gp-list"></div>
+        </div>
+
+        <!-- BẢNG CẤU HÌNH NỔI KIỂU ZSU CHO TOOL CNC ĐANG MỞ -->
+        <div id="sx-cnc-panel" class="sx-cnc-panel" style="display:none;">
+          <div class="sx-panel-head">
+            <strong id="sx-panel-title">SanXuat CNC</strong>
+            <button id="sx-panel-close" class="sx-panel-close" title="Đóng (Esc)">✕</button>
+          </div>
+          <div id="sx-panel-body" class="sx-panel-body"></div>
+        </div>
+
+        <div id="group-edit-banner" class="group-edit-banner" style="display:none;">
+          <span id="group-edit-label">Đang sửa Group</span>
+          <button id="btn-hide-rest" class="mbtn" title="Ẩn các đối tượng bên ngoài Group đang sửa (Hide Rest of Model)">Ẩn phần ngoài</button>
+          <button id="btn-exit-group" class="mbtn">Thoát (Esc)</button>
+        </div>
+        <div class="viewport-hint">
+          <span><b>Chuột giữa:</b> Xoay</span>
+          <span><b>Shift+Giữa:</b> Pan</span>
+          <span><b>H / Alt+A:</b> Ẩn / Hiện hết</span>
+          <span><b>Chuột phải:</b> Component / Group</span>
+        </div>
+      </main>
+
+      <!-- RIGHT TRAY -->
+      <button id="btn-show-tray" class="tray-restore-btn" title="Hiện khay công cụ bên phải" style="display:none;">◀ Khay</button>
+      <aside class="inspector">
+        <div class="tray-header">
+          <span id="tray-title">Outliner (Solid Group)</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="tray-badge" class="badge">0</span>
+            <button id="btn-toggle-tray" class="tray-collapse-btn" title="Thu gọn khay bên phải để vẽ rộng hơn">▶</button>
+          </div>
+        </div>
+
+        <div class="tray-body">
+          <!-- Thẻ 1: Thông tin đối tượng (Entity Info) -->
+          <div class="tray-pane" data-tray-pane="entity">
+            <div id="entity-info" class="entity-info">
+              <div class="empty-msg">Chưa chọn đối tượng nào.</div>
+            </div>
+          </div>
+
+          <!-- Thẻ 2: Vật liệu (Materials 108 màu + Gỗ + Kính + Edit) -->
+          <div class="tray-pane" data-tray-pane="materials">
+            <div class="mat-top">
+              <div id="mat-active-swatch" class="mat-active-swatch is-default" title="Vật liệu đang chọn"></div>
+              <div class="mat-active-meta">
+                <div id="mat-active-name" class="mat-active-name">Default</div>
+                <div class="mat-top-actions">
+                  <button id="btn-mat-default" class="mbtn" title="Về màu Mặc định (Default)">Mặc định</button>
+                  <button id="btn-mat-eyedropper" class="mbtn" title="Hút màu từ khối 3D (Eyedropper)">💉 Hút</button>
+                  <button id="btn-mat-apply-sel" class="mbtn" title="Đổ màu này cho tất cả khối đang chọn">Đổ chọn</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mat-subtabs">
+              <button class="mat-subtab active" data-mat-sub="select">Select</button>
+              <button class="mat-subtab" data-mat-sub="edit">Edit</button>
+            </div>
+
+            <div id="mat-pane-select" class="mat-subpane active">
+              <div class="mat-cat-bar">
+                <button id="btn-mat-inmodel" class="micon-btn" title="In Model (Các vật liệu đang dùng trong cảnh)">🏠</button>
+                <select id="mat-cat-select" class="mat-cat-select">
+                  <option value="colors" selected>Colors (Bảng 108 màu)</option>
+                  <option value="wood">Gỗ &amp; Nội thất (Xưởng CNC)</option>
+                  <option value="glass_metal">Kính &amp; Kim loại</option>
+                  <option value="in_model">In Model (Đang dùng)</option>
+                </select>
+              </div>
+              <div id="material-grid" class="material-grid colors-grid"></div>
+            </div>
+
+            <div id="mat-pane-edit" class="mat-subpane">
+              <div class="mat-edit-form">
+                <div class="edit-row">
+                  <label for="mat-edit-color">Màu sắc (Color)</label>
+                  <div class="edit-color-wrap">
+                    <input id="mat-edit-color" type="color" value="#ffffff" />
+                    <input id="mat-edit-hex" type="text" class="info-input" value="#FFFFFF" maxlength="7" />
+                  </div>
+                </div>
+                <div class="edit-row">
+                  <label for="mat-edit-opacity">Độ mờ / Kính: <b id="mat-edit-op-lbl">100%</b></label>
+                  <input id="mat-edit-opacity" type="range" min="10" max="100" step="5" value="100" />
+                </div>
+                <div class="edit-row">
+                  <label for="mat-edit-name">Tên vật liệu</label>
+                  <input id="mat-edit-name" type="text" class="info-input" style="width:100%;" value="Custom_Color" />
+                </div>
+                <button id="btn-mat-edit-apply" class="tbtn primary" style="width:100%;height:30px;margin-top:4px;">
+                  Đổ màu tùy chỉnh cho khối đang chọn
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Thẻ 3: Tags / Layers -->
+          <div class="tray-pane" data-tray-pane="tags">
+            <div id="tag-list" class="tag-list"></div>
+          </div>
+
+          <!-- Thẻ 4: Outliner (Có ô tìm kiếm ID/Tên + hiển thị gọn 1 dòng [ID.Tên]) -->
+          <div class="tray-pane active" data-tray-pane="outliner">
+            <div class="outliner-search-bar">
+              <input id="outliner-search" class="outliner-search-inp" type="text" placeholder="🔍 Tìm theo ID hoặc tên (VD: 1, Canh)..." />
+              <button id="btn-outliner-clear" class="micon-btn" title="Xóa tìm kiếm" style="display:none;">✕</button>
+            </div>
+            <div id="outliner-list" class="scroll-list"></div>
+          </div>
+        </div>
+
+        <!-- Hàng thẻ ngang bên dưới giống Default Tray của SketchUp -->
+        <nav class="tray-tabs" role="tablist">
+          <button class="tray-tab" data-tray-tab="entity" title="Thông tin đối tượng (Entity Info)">
+            Thông tin <span id="sel-badge" class="tab-dot">0</span>
+          </button>
+          <button class="tray-tab" data-tray-tab="materials" title="Vật liệu & Bảng màu (Materials)">Vật liệu</button>
+          <button class="tray-tab" data-tray-tab="tags" title="Quản lý lớp độ dày ván (Tags)">Tags</button>
+          <button class="tray-tab active" data-tray-tab="outliner" title="Danh sách cấu kiện [ID.Tên] (Outliner)">
+            Outliner <span id="solid-count" class="tab-dot">0</span>
+          </button>
+        </nav>
+      </aside>
+    </div>
+
+    <!-- BOTTOM STATUS BAR + VCB -->
+    <footer class="statusbar">
+      <div id="zoom-widget" class="zoom-widget" title="Mức thu phóng khung nhìn 3D (10% – 2000%)">
+        <button id="btn-zoom-out" class="zoom-btn" type="button" title="Thu nhỏ (−)">−</button>
+        <input id="zoom-slider" class="zoom-slider" type="range" min="0" max="1000" step="1" value="500" aria-label="Tỉ lệ Zoom" />
+        <button id="btn-zoom-in" class="zoom-btn" type="button" title="Phóng to (+)">+</button>
+        <button id="btn-zoom-pct" class="zoom-pct" type="button" title="Click để căn vừa khung hình (Zoom Extents)">100%</button>
+      </div>
+      <div id="status-text" class="status-text">Sẵn sàng.</div>
+      <div class="axis-legend">
+        <span class="ax ax-x">X Ngang</span>
+        <span class="ax ax-y">Y Sâu</span>
+        <span class="ax ax-z">Z Cao</span>
+      </div>
+      <div id="vcb-box" class="vcb-box" title="Gõ số trực tiếp bằng bàn phím rồi nhấn Enter">
+        <span id="vcb-label" class="vcb-label">Kích thước</span>
+        <span id="vcb-value" class="vcb-value">—</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL CÀI ĐẶT (THEME, PHÍM TẮT & AUTO-SAVE) -->
+  <div id="settings-modal" class="modal-backdrop" style="display:none;">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <strong>⚙ Cài đặt MiniDraw</strong>
+        <button id="btn-settings-close" class="micon-btn" title="Đóng (Esc)">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-set-tab="themes">🎨 Giao diện (Theme)</button>
+        <button class="modal-tab" data-set-tab="fonts">🔤 Font chữ</button>
+        <button class="modal-tab" data-set-tab="shortcuts">⌨ Phím tắt (Shortcuts)</button>
+        <button class="modal-tab" data-set-tab="autosave">💾 Tự động lưu</button>
+      </div>
+      <div class="modal-body">
+        <div id="set-pane-themes" class="set-pane active">
+          <div class="set-desc">Chọn bộ màu giao diện &amp; không gian 3D (tự động lưu):</div>
+          <div id="theme-list" class="theme-list"></div>
+        </div>
+        <div id="set-pane-fonts" class="set-pane">
+          <div class="set-desc" style="margin-bottom:8px;">
+            <b>Cỡ chữ giao diện MiniDraw</b> <span style="opacity:0.75;">(độc lập với cài đặt bên Xuất G-Code):</span>
+          </div>
+          <div class="font-size-box" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--input-bg);margin-bottom:12px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input id="set-font-size-range" type="range" min="11" max="15" step="0.5" value="12.5" style="flex:1;accent-color:var(--accent);" />
+              <strong id="set-font-size-val" style="min-width:44px;text-align:right;font-size:12px;">12.5px</strong>
+            </div>
+            <div id="set-font-size-chips" style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="mbtn" data-md-fsize="11" style="padding:0 10px;height:26px;">Nhỏ (11px)</button>
+              <button type="button" class="mbtn" data-md-fsize="12.5" style="padding:0 10px;height:26px;">Vừa (12.5px)</button>
+              <button type="button" class="mbtn" data-md-fsize="13.5" style="padding:0 10px;height:26px;">Lớn (13.5px)</button>
+              <button type="button" class="mbtn" data-md-fsize="15" style="padding:0 10px;height:26px;">Rất lớn (15px)</button>
+            </div>
+          </div>
+          <div class="set-desc">Chọn 1 font chữ thống nhất cho toàn bộ MiniDraw (Menu, Toolbar, Tem nhãn 3D, Nesting, CAM Studio G-Code, Xuất PDF &amp; Web 3D):</div>
+          <div id="font-list" class="theme-list"></div>
+        </div>
+        <div id="set-pane-shortcuts" class="set-pane">
+          <div class="set-shortcut-head">
+            <span>Click vào ô phím tắt bất kỳ rồi nhấn phím hoặc tổ hợp phím mới (VD: H, Ctrl+N, Ctrl+O):</span>
+            <button id="btn-reset-shortcuts" class="mbtn" style="flex:0 0 auto;padding:0 8px;">↺ Khôi phục mặc định</button>
+          </div>
+          <div id="shortcut-list" class="shortcut-list"></div>
+        </div>
+        <div id="set-pane-autosave" class="set-pane">
+          <div class="set-desc">Cấu hình tự động sao lưu định kỳ giúp bảo vệ bản vẽ khi mất điện hoặc tắt đột ngột:</div>
+          <div class="autosave-box">
+            <label class="autosave-row">
+              <span>Bật tính năng Tự động lưu (Auto-Save)</span>
+              <input id="set-autosave-enabled" type="checkbox" class="ksu-switch" checked />
+            </label>
+            <label class="autosave-row">
+              <span>Chu kỳ tự động lưu (phút)</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input id="set-autosave-min" type="number" class="info-input" min="1" max="60" step="1" value="1" style="width:72px;text-align:center;" />
+                <span style="color:var(--muted);font-size:11.5px;">phút / lần</span>
+              </div>
+            </label>
+            <div class="autosave-row" style="padding-top:8px;border-top:1px solid var(--border);">
+              <span id="set-autosave-status" style="color:var(--muted);font-size:11.5px;">Đang bật Auto-Save mỗi 1 phút.</span>
+              <button id="btn-restore-autosave" class="mbtn" type="button" style="flex:0 0 auto;padding:0 10px;">↺ Khôi phục bản lưu gần nhất</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

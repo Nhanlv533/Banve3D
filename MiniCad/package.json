@@ -1,0 +1,21 @@
+{
+  "name": "minicad-web",
+  "productName": "MiniCAD",
+  "version": "0.1.0",
+  "description": "MiniCAD — Ứng dụng CAD 3D & CNC Nội thất trên nền Web",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "CAD",
+    "3D",
+    "CNC",
+    "Furniture",
+    "MiniCAD",
+    "WebGL"
+  ],
+  "author": "SanXuat Studio",
+  "license": "UNLICENSED"
+}

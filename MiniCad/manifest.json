@@ -1,0 +1,18 @@
+{
+  "name": "MiniCAD — CAD 3D & CNC Nội Thất",
+  "short_name": "MiniCAD",
+  "description": "Ứng dụng thiết kế CAD 3D, Nesting, Xuất G-Code (.NC) và Xuất Layout • WEB View chạy trực tiếp trên trình duyệt.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef2f7",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

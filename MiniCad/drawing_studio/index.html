@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniCAD — Xuất Layout • WEB View</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- MINIMAL TOP TOOLBAR -->
+    <header class="toolbar">
+      <div class="toolbar-brand">
+        <span class="brand-badge">MiniCAD — Xuất Layout • WEB View</span>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="btn-load-cabinet" class="btn btn-primary" title="Chọn Group tủ/giường/bàn trong MiniDraw (hoặc để trống để nạp toàn cảnh) rồi bấm để nạp">📥 Nạp Group</button>
+        <button id="btn-load-room" class="btn" title="Chọn Group tường + sàn phòng trong MiniDraw để đưa vào 3D Web View">🏠 Nạp tường</button>
+        <button id="btn-refresh-cabinet" class="btn" title="Cập nhật lại hình học Group từ MiniDraw">🔄 Cập nhật</button>
+        <button id="btn-manual-dim" class="btn" title="Quét chuột chọn vùng để tự động DIM các cạnh đi qua (Esc để thoát)">📏 Quét DIM</button>
+      </div>
+
+      <div class="toolbar-divider"></div>
+
+      <div class="toolbar-group">
+        <label class="toggle-chip" title="Bật/tắt DIM tự động">
+          <input type="checkbox" id="chk-dim" checked /><span>DIM</span>
+        </label>
+        <label class="toggle-chip" title="Tô màu theo vật liệu">
+          <input type="checkbox" id="chk-color" /><span>Màu</span>
+        </label>
+      </div>
+
+      <div class="toolbar-divider"></div>
+
+      <div class="toolbar-group">
+        <button id="btn-zoom-out" class="btn btn-icon" title="Thu nhỏ">−</button>
+        <span id="zoom-label" class="zoom-label">100%</span>
+        <button id="btn-zoom-in" class="btn btn-icon" title="Phóng to">+</button>
+        <button id="btn-zoom-fit" class="btn" title="Vừa khung nhìn">Fit</button>
+      </div>
+
+      <div class="toolbar-spacer"></div>
+
+      <div class="toolbar-group">
+        <button id="btn-export-html" class="btn btn-primary" title="Xuất 1 file Web 3D tương tác (.html) lưu trên máy">🌐 Xuất 3D Web</button>
+        <button id="btn-share-cloud" class="btn btn-purple" title="Đẩy bản vẽ 3D lên GitHub Pages → Lấy link gửi Zalo + Mã QR cho điện thoại">🔗 Lấy link ĐT</button>
+        <button id="btn-export-pdf" class="btn btn-accent" title="Xuất trực tiếp thành file .pdf để gửi/tải về xem">📄 Xuất PDF</button>
+        <button id="btn-print-a4" class="btn" title="In trực tiếp ra máy in khổ A4">🖨️ In A4</button>
+        <button id="btn-drawing-back-3d" class="btn" style="display:none;background:#eff6ff;color:#1d4ed8;border-color:#93c5fd;font-weight:600;" title="Đóng Xuất Layout để quay lại khung vẽ 3D">← Quay lại 3D</button>
+      </div>
+    </header>
+
+    <!-- WORKSPACE -->
+    <div class="workspace">
+      <!-- LEFT PANEL: QUẢN LÝ NHIỀU NHÀ + TREE CHA-CON -->
+      <aside class="panel-left">
+        <div class="house-bar">
+          <div class="house-bar-head">
+            <span>🏠 CÔNG TRÌNH / NHÀ</span>
+            <button id="btn-add-house" class="btn btn-primary btn-xs" title="Thêm nhà / công trình mới trong cùng file MiniDraw">+ Thêm nhà</button>
+          </div>
+          <div class="house-bar-controls">
+            <select id="sel-active-house" class="house-select" title="Chọn nhà đang làm việc"></select>
+            <button id="btn-delete-house" class="btn btn-danger btn-xs" title="Xóa nhà đang chọn">✕</button>
+          </div>
+        </div>
+        <div class="panel-header">
+          <span>TRANG BẢN VẼ</span>
+          <span id="page-count-badge" class="badge">1</span>
+        </div>
+        <div id="page-list" class="page-list"></div>
+        <div class="panel-footer">
+          <button id="btn-delete-cabinet" class="btn btn-danger btn-sm">🗑️ Xóa Group đang chọn</button>
+        </div>
+      </aside>
+
+      <!-- CENTER CANVAS -->
+      <main id="canvas-viewport" class="canvas-viewport">
+        <div id="canvas-stage" class="canvas-stage">
+          <div id="sheet-container" class="sheet-container"></div>
+        </div>
+        <div id="status-bar" class="status-bar">
+          Sẵn sàng — Chọn Group trong SketchUp rồi bấm "Nạp Group". (Tự động lưu vào file .skp)
+        </div>
+      </main>
+
+      <!-- RIGHT PANEL: COMPACT INSPECTOR (3 TABS: HÌNH | GHI CHÚ | NHẬN DIỆN) -->
+      <aside class="panel-right">
+        <div class="tabs">
+          <button class="tab active" data-tab="tab-view">Hình</button>
+          <button class="tab" data-tab="tab-note">Ghi chú</button>
+          <button class="tab" data-tab="tab-settings">Nhận diện</button>
+        </div>
+
+        <!-- TAB: HÌNH & DIM TAY -->
+        <div id="tab-view" class="tab-content active">
+          <div class="section-title">Hình chiếu</div>
+          <div id="view-empty-hint" class="muted-hint">Chọn 1 hình chiếu trên trang để chỉnh tỉ lệ hoặc kéo di chuyển.</div>
+          <div id="view-controls" class="form-stack hidden">
+            <label class="field">
+              <span>Tên hình</span>
+              <input type="text" id="inp-view-title" />
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>Tỉ lệ</span>
+                <select id="sel-view-scale">
+                  <option value="auto">Tự động</option>
+                  <option value="10">1 : 10</option>
+                  <option value="15">1 : 15</option>
+                  <option value="20">1 : 20</option>
+                  <option value="25">1 : 25</option>
+                  <option value="30">1 : 30</option>
+                  <option value="40">1 : 40</option>
+                  <option value="50">1 : 50</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Nét (mm)</span>
+                <select id="sel-stroke-width">
+                  <option value="0.16">0.16</option>
+                  <option value="0.22" selected>0.22</option>
+                  <option value="0.30">0.30</option>
+                </select>
+              </label>
+            </div>
+            <button id="btn-reset-layout" class="btn btn-full">↺ Khôi phục bố cục</button>
+          </div>
+
+          <div class="divider-h"></div>
+          <div class="section-title">Quét DIM thủ công</div>
+          <p class="muted-hint">Bật <b>📏 Quét DIM</b> rồi kéo khung chuột quét qua các cạnh/khoang muốn đo. Click chọn DIM để <b>kéo ra/vào</b>, chỉnh cỡ chữ hoặc bấm phím <b>Delete</b> để xóa.</p>
+          <div class="form-stack">
+            <label class="field">
+              <span>Cỡ chữ số DIM: <b id="dim-font-val">2.5 mm</b></span>
+              <input type="range" id="inp-dim-font" min="1.4" max="4.5" step="0.1" value="2.5" />
+            </label>
+            <div class="field-row">
+              <button id="btn-apply-dim-font-all" class="btn">Cỡ chữ cả trang</button>
+              <button id="btn-delete-selected-dim" class="btn btn-danger">Xóa DIM chọn</button>
+            </div>
+            <button id="btn-clear-manual-dims" class="btn btn-full">Xóa tất cả DIM tay trang này</button>
+          </div>
+        </div>
+
+        <!-- TAB: GHI CHÚ (GỘP KHUNG TÊN CÔNG TRÌNH + THÔNG TIN SẢN PHẨM & PHỤ KIỆN) -->
+        <div id="tab-note" class="tab-content">
+          <div class="section-title">Thông tin công trình (Khung tên)</div>
+          <div class="form-stack">
+            <label class="field">
+              <span>Tên Công trình (Tên khách hàng)</span>
+              <input type="text" id="tb-project" placeholder="VD: Nhà anh Lộc..." />
+            </label>
+            <label class="field">
+              <span>Địa chỉ</span>
+              <input type="text" id="tb-address" placeholder="Nhập địa chỉ công trình..." />
+            </label>
+            <label class="field">
+              <span>SĐT</span>
+              <input type="text" id="tb-phone" placeholder="Nhập số điện thoại..." />
+            </label>
+          </div>
+
+          <div class="divider-h"></div>
+          <div class="section-title">Thông tin Group đang chọn</div>
+          <div id="cab-empty-hint" class="muted-hint">Chọn một trang của Group để chỉnh tên, SL &amp; xem phụ kiện.</div>
+          <div id="cab-controls" class="form-stack hidden">
+            <label class="field">
+              <span>Tên sản phẩm</span>
+              <input type="text" id="inp-cab-name" />
+            </label>
+            <label class="field">
+              <span>Số lượng (SL)</span>
+              <input type="number" id="inp-cab-qty" min="1" value="1" />
+            </label>
+            <label class="field">
+              <span>Ghi chú sản phẩm</span>
+              <textarea id="inp-cab-note" rows="2" placeholder="VD: MDF chống ẩm An Cường..."></textarea>
+            </label>
+            <div id="cab-summary-box" class="info-box"></div>
+            <div class="section-title" style="margin-top:6px;">Phụ kiện nhận diện</div>
+            <div id="cab-hardware-box" class="hw-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB: NHẬN DIỆN (GOM CỤM NGĂN KÉO, BỎ KÍNH) -->
+        <div id="tab-settings" class="tab-content">
+          <div class="section-title">Từ khóa nhận diện ABF &amp; Vẽ tay</div>
+          <div class="form-stack">
+            <label class="field"><span>Cánh</span><input type="text" id="rule-door" /></label>
+            <label class="field"><span>Mặt NK</span><input type="text" id="rule-drawer_front" /></label>
+            <label class="field"><span>Thùng NK</span><input type="text" id="rule-drawer_box" /></label>
+            <label class="field"><span>Ray ngăn kéo</span><input type="text" id="rule-slide" /></label>
+            <label class="field"><span>Bản lề (A/B/C/Nhôm)</span><input type="text" id="rule-hinge" /></label>
+            <label class="field"><span>Dây / Máng LED</span><input type="text" id="rule-led" /></label>
+            <label class="field"><span>Tay nắm</span><input type="text" id="rule-handle" /></label>
+            <label class="field"><span>Suốt treo / Thanh treo</span><input type="text" id="rule-rod" /></label>
+            <label class="field"><span>Piston / Tay nâng</span><input type="text" id="rule-piston" /></label>
+            <div class="field-row" style="margin-top:4px;">
+              <button id="btn-save-rules" class="btn btn-accent">💾 Lưu từ khóa</button>
+              <button id="btn-apply-rules" class="btn btn-primary">🔄 Quét lại</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- PRINT CONTAINER FOR "In A4" BUTTON -->
+  <div id="print-container"></div>
+
+  <!-- MODAL: CHIA SẺ & QUẢN LÝ BẢN VẼ 3D TRÊN GITHUB PAGES -->
+  <div id="cloud-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <span>☁️ Chia sẻ &amp; Quản lý Bản vẽ 3D trên GitHub Pages</span>
+        <button id="btn-close-cloud" class="btn btn-icon">✕</button>
+      </div>
+
+      <div class="cloud-tabs">
+        <button id="cloud-tab-btn-publish" class="cloud-tab active" data-cloud-tab="publish">🚀 Đẩy bản vẽ lên GitHub</button>
+        <button id="cloud-tab-btn-manage" class="cloud-tab" data-cloud-tab="manage">📂 Quản lý file trên GitHub <span id="cloud-manage-count" class="badge" style="margin-left:4px;">0</span></button>
+        <button id="btn-toggle-gh-config" class="btn btn-xs" style="margin-left:auto;" title="Hiện / Ẩn cấu hình tài khoản GitHub">⚙️ Cấu hình GitHub</button>
+      </div>
+
+      <div class="modal-body modal-body-scroll">
+        <!-- CẤU HÌNH GITHUB (dùng chung cho cả 2 tab, thu gọn được) -->
+        <div id="cloud-config-section" class="cloud-config-box form-stack">
+          <div class="muted-hint" style="margin-bottom:2px;">Cấu hình 1 lần duy nhất (lưu an toàn trên máy bạn trong <code>%APPDATA%\MiniDraw</code>):</div>
+          <div class="field-row">
+            <label class="field">
+              <span>GitHub Username</span>
+              <input type="text" id="gh-user" placeholder="VD: Nhanlv533" />
+            </label>
+            <label class="field">
+              <span>Tên Repo</span>
+              <input type="text" id="gh-repo" placeholder="VD: Banve3D" />
+            </label>
+          </div>
+          <div class="field-row" style="align-items:flex-end;">
+            <label class="field" style="flex:1;">
+              <span>GitHub Token (github_pat_...)</span>
+              <input type="password" id="gh-token" placeholder="Dán mã Token có quyền Contents (Read and write)" />
+            </label>
+            <button id="btn-save-cloud" class="btn" style="height:28px;">💾 Lưu cấu hình</button>
+          </div>
+        </div>
+
+        <div id="cloud-status" class="info-box hidden" style="margin-bottom:10px;"></div>
+
+        <!-- TAB 1: ĐẨY 1 HOẶC NHIỀU NHÀ LÊN GITHUB -->
+        <div id="cloud-pane-publish" class="cloud-pane">
+          <div class="cloud-section-bar">
+            <span class="section-title" style="margin:0;">Chọn các Nhà muốn đẩy lên GitHub (mỗi nhà 1 Link &amp; 1 Mã QR riêng)</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="btn-cloud-select-all" class="btn btn-xs">Chọn tất cả</button>
+              <label class="toggle-chip" title="Mặc định sẽ GHI ĐÈ file cũ cùng tên để giữ nguyên Link &amp; Mã QR thợ đang cầm. Tích vào đây nếu muốn tạo file mới hoàn toàn.">
+                <input type="checkbox" id="chk-cloud-create-new" /><span>Tạo link mới (không ghi đè)</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="cloud-house-list" class="cloud-house-list"></div>
+
+          <div class="field-row" style="margin-top:8px;">
+            <button id="btn-publish-cloud" class="btn btn-purple" style="flex:1;padding:7px 12px;font-size:12px;">🚀 Đẩy các nhà đã chọn lên GitHub &amp; Lấy Link / QR</button>
+          </div>
+
+          <!-- KẾT QUẢ ĐẨY HÀNG LOẠT -->
+          <div id="cloud-batch-result" class="cloud-batch-result hidden">
+            <div class="cloud-section-bar" style="margin-top:10px;">
+              <span class="section-title" style="margin:0;color:#86efac;">✔ Kết quả đẩy lên GitHub Pages</span>
+              <button id="btn-copy-all-cloud-links" class="btn btn-accent btn-xs">📋 Copy tất cả Link gửi Zalo</button>
+            </div>
+            <div id="cloud-result-cards" class="cloud-result-cards"></div>
+            <div class="muted-hint" style="margin-top:6px;">* Lưu ý: GitHub Pages mất khoảng 15–30 giây sau khi đẩy xong để cập nhật nội dung mới lên link.</div>
+          </div>
+        </div>
+
+        <!-- TAB 2: QUẢN LÝ FILE TRỰC TIẾP TRÊN GITHUB -->
+        <div id="cloud-pane-manage" class="cloud-pane hidden">
+          <div class="cloud-manage-toolbar">
+            <input type="text" id="inp-cloud-search" class="cloud-search-input" placeholder="🔍 Tìm theo tên nhà hoặc tên file..." />
+            <button id="btn-cloud-refresh-list" class="btn btn-primary btn-xs">🔄 Tải lại từ GitHub</button>
+            <button id="btn-cloud-delete-selected" class="btn btn-danger btn-xs" disabled>🗑️ Xóa đã chọn (<span id="cloud-selected-del-count">0</span>)</button>
+          </div>
+
+          <!-- XÁC NHẬN XÓA INLINE (không dùng window.confirm) -->
+          <div id="cloud-delete-confirm" class="cloud-confirm-bar hidden">
+            <span id="cloud-delete-confirm-text"></span>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button id="btn-cloud-confirm-yes" class="btn btn-danger btn-xs">Xác nhận xóa vĩnh viễn</button>
+              <button id="btn-cloud-confirm-no" class="btn btn-xs">Hủy</button>
+            </div>
+          </div>
+
+          <!-- KHUNG XEM LẠI QR CỦA 1 FILE TRÊN GITHUB -->
+          <div id="cloud-manage-qr-preview" class="cloud-result hidden" style="margin-top:0;margin-bottom:10px;padding:10px;border:1px solid #3f485c;border-radius:6px;background:#151920;">
+            <div class="qr-box" style="width:136px;">
+              <img id="cloud-manage-qr-img" alt="QR Code" style="width:120px;height:120px;" />
+            </div>
+            <div class="form-stack" style="flex:1;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <b id="cloud-manage-qr-title" style="font-size:12.5px;color:#f8fafc;"></b>
+                <button id="btn-close-manage-qr" class="btn btn-icon btn-xs">✕</button>
+              </div>
+              <div id="cloud-manage-qr-meta" class="muted-hint" style="margin:0;"></div>
+              <input type="text" id="cloud-manage-qr-url" readonly style="background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:4px 7px;font-size:11px;" />
+              <div class="field-row">
+                <button id="btn-copy-manage-qr-url" class="btn btn-accent btn-xs" style="flex:1;">📋 Copy link gửi Zalo</button>
+                <button id="btn-open-manage-qr-url" class="btn btn-primary btn-xs">🌐 Mở thử</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="cloud-manage-list" class="cloud-manage-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="web_api.js"></script>
+  <script src="minidraw_bridge.js"></script>
+  <script src="renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
