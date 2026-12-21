@@ -344,12 +344,72 @@ function bootstrap() {
     if (btnToggleTray && btnShowTray) {
       btnToggleTray.addEventListener('click', () => applyTrayCollapsed(true));
       btnShowTray.addEventListener('click', () => applyTrayCollapsed(false));
-      try {
-        if (window.localStorage.getItem('minicad_tray_collapsed') === '1') {
-          applyTrayCollapsed(true);
-        }
-      } catch (_e) {}
+      const isNarrowMobile = window.innerWidth <= 900;
+      if (isNarrowMobile) {
+        workspaceEl?.classList.add('tray-collapsed');
+        btnShowTray.style.display = 'inline-flex';
+        window.setTimeout(() => app.viewport.resize(), 0);
+      } else {
+        try {
+          if (window.localStorage.getItem('minicad_tray_collapsed') === '1') {
+            applyTrayCollapsed(true);
+          }
+        } catch (_e) {}
+      }
     }
+
+    // Thanh nút tắt nhanh & ô nhập kích thước VCB cho Điện thoại / iPad
+    const mobUndo = document.getElementById('mob-undo');
+    const mobEsc = document.getElementById('mob-esc');
+    const mobTab = document.getElementById('mob-tab');
+    const mobVcbInp = document.getElementById('mob-vcb-input');
+    const mobVcbOk = document.getElementById('mob-vcb-ok');
+    if (mobUndo) {
+      mobUndo.addEventListener('click', () => {
+        const cmd = app.commands.undo();
+        if (cmd) app.setStatus(`Hoàn tác: ${cmd.label}`);
+      });
+    }
+    if (mobEsc) {
+      mobEsc.addEventListener('click', () => {
+        if (app.tools?.activeTool?.onCancel) app.tools.activeTool.onCancel();
+        if (app.tools?.activeTool && app.tools.activeTool.id !== 'select') {
+          app.tools.activate('select');
+        }
+      });
+    }
+    if (mobTab) {
+      mobTab.addEventListener('click', () => {
+        const t = app.tools?.activeTool;
+        if (t && typeof t.onKeyDown === 'function') {
+          t.onKeyDown({ key: 'Tab', code: 'Tab', repeat: false, preventDefault: () => {} });
+        }
+      });
+    }
+    const submitMobVcb = () => {
+      if (!mobVcbInp) return;
+      const val = String(mobVcbInp.value || '').trim();
+      if (!val) return;
+      if (app.vcb && typeof app.vcb.onSubmit === 'function') {
+        app.vcb.onSubmit(val);
+      }
+      mobVcbInp.value = '';
+      mobVcbInp.blur();
+    };
+    if (mobVcbOk) mobVcbOk.addEventListener('click', submitMobVcb);
+    if (mobVcbInp) {
+      mobVcbInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitMobVcb();
+        }
+      });
+    }
+    document.getElementById('vcb-box')?.addEventListener('click', () => {
+      if (window.innerWidth <= 900 && mobVcbInp) {
+        mobVcbInp.focus();
+      }
+    });
 
     if (desktop.onNcSheetsRequest) {
       desktop.onNcSheetsRequest(({ reqId }) => {
