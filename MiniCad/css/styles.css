@@ -3466,7 +3466,8 @@ select.sx-inp {
     font-weight: 600;
     flex-shrink: 0;
   }
-  .mob-btn.primary {
+  .mob-btn.primary,
+  .mob-btn.active {
     background: var(--primary);
     color: var(--primary-text);
     border-color: var(--primary);

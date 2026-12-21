@@ -359,11 +359,35 @@ function bootstrap() {
     }
 
     // Thanh nút tắt nhanh & ô nhập kích thước VCB cho Điện thoại / iPad
+    const mobBox = document.getElementById('mob-box');
+    const mobAll = document.getElementById('mob-all');
     const mobUndo = document.getElementById('mob-undo');
     const mobEsc = document.getElementById('mob-esc');
     const mobTab = document.getElementById('mob-tab');
     const mobVcbInp = document.getElementById('mob-vcb-input');
     const mobVcbOk = document.getElementById('mob-vcb-ok');
+    const setMobBoxMode = (on) => {
+      if (app.tools) app.tools.mobileBoxSelect = Boolean(on);
+      if (mobBox) mobBox.classList.toggle('active', Boolean(on));
+    };
+    if (mobBox) {
+      mobBox.addEventListener('click', () => {
+        const next = !app.tools?.mobileBoxSelect;
+        if (next && app.tools?.activeTool?.id !== 'select') {
+          app.tools.activate('select');
+        }
+        setMobBoxMode(next);
+        app.setStatus(next ? 'Chế độ Quét chọn: kéo 1 ngón vẽ khung chọn nhiều tấm (2 ngón zoom/pan).' : 'Đã tắt Quét chọn: kéo 1 ngón xoay 3D.');
+      });
+    }
+    if (mobAll) {
+      mobAll.addEventListener('click', () => {
+        const ids = app.model.getVisibleSolids().map((s) => s.id);
+        app.model.setSelection(ids, []);
+        app.setStatus(`Đã chọn toàn bộ ${ids.length} đối tượng.`);
+        app.viewport.render();
+      });
+    }
     if (mobUndo) {
       mobUndo.addEventListener('click', () => {
         const cmd = app.commands.undo();
@@ -372,6 +396,7 @@ function bootstrap() {
     }
     if (mobEsc) {
       mobEsc.addEventListener('click', () => {
+        setMobBoxMode(false);
         if (app.tools?.activeTool?.onCancel) app.tools.activeTool.onCancel();
         if (app.tools?.activeTool && app.tools.activeTool.id !== 'select') {
           app.tools.activate('select');
