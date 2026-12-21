@@ -108,23 +108,137 @@ export class ToolManager {
       };
     };
 
+    // Điều khiển cảm ứng thông minh (điện thoại / iPad) — không ảnh hưởng chuột PC!
+    const touches = new Map();
+    let touchState = null; // { mode: 'tap_or_orbit'|'orbit'|'tool'|'pinch', ... }
+
+    const touchCenterDist = () => {
+      const vals = Array.from(touches.values());
+      if (vals.length < 2) return null;
+      const a = vals[0];
+      const b = vals[1];
+      return {
+        mx: (a.x + b.x) * 0.5,
+        my: (a.y + b.y) * 0.5,
+        dist: Math.max(10, Math.hypot(b.x - a.x, b.y - a.y)),
+      };
+    };
+
     dom.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        e.preventDefault();
+        try { dom.setPointerCapture(e.pointerId); } catch (_err) {}
+        const pt = this.app.viewport.getLocalCoords(e.clientX, e.clientY);
+        touches.set(e.pointerId, { x: pt.x, y: pt.y });
+
+        if (touches.size === 1) {
+          if (this.activeTool && this.activeTool.id === 'select') {
+            touchState = { mode: 'tap_or_orbit', startX: pt.x, startY: pt.y, lastX: pt.x, lastY: pt.y, raw: e };
+          } else {
+            touchState = { mode: 'tool', lastX: pt.x, lastY: pt.y };
+            if (this.activeTool) this.activeTool.onMouseDown(wrapPtr(e));
+          }
+        } else if (touches.size === 2) {
+          // Chuyển sang 2 ngón zoom/pan ngay lập tức
+          if (touchState && touchState.mode === 'tool' && this.activeTool?.onCancel) {
+            this.activeTool.onCancel();
+          }
+          const cd = touchCenterDist();
+          touchState = { mode: 'pinch', ...cd };
+        }
+        return;
+      }
+
       if (this.app.viewport.isNavigating()) return;
       if (e.button !== 0) return;
       if (e.altKey) return;
       if (this.activeTool) this.activeTool.onMouseDown(wrapPtr(e));
-    });
+    }, { passive: false });
 
     dom.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') {
+        if (!touches.has(e.pointerId) || !touchState) return;
+        e.preventDefault();
+        const pt = this.app.viewport.getLocalCoords(e.clientX, e.clientY);
+        touches.set(e.pointerId, { x: pt.x, y: pt.y });
+
+        if (touchState.mode === 'pinch' && touches.size >= 2) {
+          const cd = touchCenterDist();
+          if (!cd) return;
+          const dx = cd.mx - touchState.mx;
+          const dy = cd.my - touchState.my;
+          this.app.viewport.panByPixels(dx, dy);
+          if (touchState.dist > 10 && cd.dist > 10) {
+            const zoomFactor = touchState.dist / cd.dist;
+            if (Math.abs(zoomFactor - 1) > 0.004) {
+              this.app.viewport.zoomAtPixel(cd.mx, cd.my, zoomFactor);
+            }
+          }
+          this.app.viewport.render();
+          touchState.mx = cd.mx;
+          touchState.my = cd.my;
+          touchState.dist = cd.dist;
+          return;
+        }
+
+        if (touchState.mode === 'tap_or_orbit') {
+          if (Math.hypot(pt.x - touchState.startX, pt.y - touchState.startY) > 6) {
+            touchState.mode = 'orbit';
+          }
+        }
+        if (touchState.mode === 'orbit') {
+          const dx = pt.x - touchState.lastX;
+          const dy = pt.y - touchState.lastY;
+          touchState.lastX = pt.x;
+          touchState.lastY = pt.y;
+          this.app.viewport.orbitByPixels(dx, dy);
+          this.app.viewport.render();
+          return;
+        }
+        if (touchState.mode === 'tool' && this.activeTool) {
+          this.activeTool.onMouseMove(wrapPtr(e));
+        }
+        return;
+      }
+
       if (this.app.viewport.isNavigating()) return;
       if (this.activeTool) this.activeTool.onMouseMove(wrapPtr(e));
-    });
+    }, { passive: false });
+
+    const endTouch = (e) => {
+      if (e.pointerType !== 'touch') return;
+      if (!touches.has(e.pointerId)) return;
+      const pt = this.app.viewport.getLocalCoords(e.clientX, e.clientY);
+      touches.delete(e.pointerId);
+
+      if (touchState && touchState.mode === 'tap_or_orbit' && touches.size === 0) {
+        const fakeEvt = { x: pt.x, y: pt.y, button: 0, shiftKey: false, ctrlKey: false, altKey: false, raw: e };
+        if (this.activeTool) {
+          this.activeTool.onMouseDown(fakeEvt);
+          this.activeTool.onMouseUp(fakeEvt);
+        }
+      } else if (touchState && touchState.mode === 'tool' && touches.size === 0 && this.activeTool) {
+        this.activeTool.onMouseUp(wrapPtr(e));
+      }
+
+      if (touches.size === 0) {
+        touchState = null;
+      } else if (touches.size === 1) {
+        const rem = Array.from(touches.values())[0];
+        touchState = { mode: 'orbit', lastX: rem.x, lastY: rem.y };
+      }
+    };
 
     dom.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') {
+        endTouch(e);
+        return;
+      }
       if (this.app.viewport.isNavigating()) return;
       if (e.button !== 0) return;
       if (this.activeTool) this.activeTool.onMouseUp(wrapPtr(e));
     });
+    dom.addEventListener('pointercancel', endTouch);
 
     window.addEventListener('keydown', (e) => {
       if (this.suspendedForCapture) return;
