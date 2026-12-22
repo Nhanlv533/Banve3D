@@ -15,10 +15,17 @@ module MiniCadImporter
       build_door_swing(model, panel_group.entities, attrs['doorSwing'])
     end
 
+    def abf_group_name(layer_name, idx = nil)
+      base = layer_name.to_s.strip
+      base = 'ABF_CNC' if base.empty?
+      base = "ABF_#{base}" unless base.upcase.start_with?('ABF_')
+      idx.nil? ? base : "#{base}_#{idx + 1}"
+    end
+
     # =========================================================================
-    # 1. RÃNH CNC:
+    # 1. RÃNH CNC (Đặt sát mặt ván 0.0 mm + tên Group bắt đầu bằng ABF_ để ABF Nesting nhận 100%):
     #    - ABF_XE_RANH (isPolyline + points3D): 1 đường polyline zigzag liền mạch
-    #    - ABF_BVE (isCenterline): 1 đường tâm đơn liền mạch
+    #    - ABF_BVE (isCenterline / fromPolyline): 1 đường tâm đơn liền mạch
     #    - ABF_RANH (rãnh thường): hình chữ nhật 2D lenMm x widthMm
     # =========================================================================
     def build_grooves(model, panel_entities, grooves)
@@ -33,16 +40,16 @@ module MiniCadImporter
 
         n_v = GeometryBuilder.vec_unit(g['normal'] || [0, 0, 1], [0, 0, 1])
         sub = panel_entities.add_group
-        sub.name  = g['displayName'].to_s.strip.empty? ? "#{layer_name}_#{idx + 1}" : g['displayName'].to_s
+        sub.name  = abf_group_name(layer_name, idx)
         sub.layer = tag if tag
 
-        # a) Đường Zigzag liền mạch (ABF_XE_RANH)
+        # a) Đường Zigzag liền mạch (ABF_XE_RANH) — nằm sát mặt ván 0.0 mm
         if g['isPolyline'] && g['points3D'].is_a?(Array) && g['points3D'].length >= 2
           pts = []
           g['points3D'].each do |p3|
             next unless p3.is_a?(Array) && p3.length >= 3
 
-            pt = GeometryBuilder.pt_mm(p3).offset(n_v, GeometryBuilder.mm(0.15))
+            pt = GeometryBuilder.pt_mm(p3)
             pts << pt unless !pts.empty? && pts.last.distance(pt) < 1e-4
           end
           if pts.length >= 2
@@ -53,9 +60,9 @@ module MiniCadImporter
           next
         end
 
-        # b) Đường tâm đơn (ABF_BVE)
-        if g['isCenterline'] && g['center'].is_a?(Array) && g['uAxis'].is_a?(Array)
-          c_pt = GeometryBuilder.pt_mm(g['center']).offset(n_v, GeometryBuilder.mm(0.15))
+        # b) Đường tâm đơn (ABF_BVE hoặc tương thích ngược file v4 fromPolyline) — sát mặt 0.0 mm
+        if (g['isCenterline'] || g['fromPolyline']) && g['center'].is_a?(Array) && g['uAxis'].is_a?(Array)
+          c_pt = GeometryBuilder.pt_mm(g['center'])
           u_v  = GeometryBuilder.vec_unit(g['uAxis'], [1, 0, 0])
           half = GeometryBuilder.mm((g['lenMm'].to_f > 0 ? g['lenMm'].to_f : 100.0) * 0.5)
           p1   = c_pt.offset(u_v, -half)
@@ -65,10 +72,10 @@ module MiniCadImporter
           next
         end
 
-        # c) Rãnh bào CNC 2D thông thường (hình chữ nhật lenMm x widthMm)
+        # c) Rãnh bào CNC 2D thông thường (hình chữ nhật lenMm x widthMm) — sát mặt 0.0 mm
         next unless g['center'].is_a?(Array) && g['uAxis'].is_a?(Array) && g['vAxis'].is_a?(Array)
 
-        c_pt = GeometryBuilder.pt_mm(g['center']).offset(n_v, GeometryBuilder.mm(0.12))
+        c_pt = GeometryBuilder.pt_mm(g['center'])
         u_v  = GeometryBuilder.vec_unit(g['uAxis'], [1, 0, 0])
         v_v  = GeometryBuilder.vec_unit(g['vAxis'], [0, 1, 0])
         hl   = GeometryBuilder.mm([g['lenMm'].to_f, 1.0].max * 0.5)
@@ -114,11 +121,11 @@ module MiniCadImporter
 
         tag = GeometryBuilder.ensure_tag(model, layer_name)
         n_v = GeometryBuilder.vec_unit(h['normal'], [0, 0, 1])
-        c_pt = GeometryBuilder.pt_mm(h['center']).offset(n_v, GeometryBuilder.mm(0.15))
+        c_pt = GeometryBuilder.pt_mm(h['center'])
         r_mm = [h['diaMm'].to_f * 0.5, 1.0].max
 
         sub = panel_entities.add_group
-        sub.name  = "#{layer_name}_#{idx + 1}"
+        sub.name  = abf_group_name(layer_name, idx)
         sub.layer = tag if tag
 
         edges = sub.entities.add_circle(c_pt, n_v, GeometryBuilder.mm(r_mm), 24)
@@ -150,7 +157,7 @@ module MiniCadImporter
         u_v  = GeometryBuilder.vec_unit(m['uAxis'], [1, 0, 0])
         v_v  = GeometryBuilder.vec_unit(m['vAxis'], [0, 1, 0])
         n_v  = GeometryBuilder.vec_unit(m['normal'], [0, 0, 1])
-        c_pt = GeometryBuilder.pt_mm(m['center']).offset(n_v, GeometryBuilder.mm(0.15))
+        c_pt = GeometryBuilder.pt_mm(m['center'])
 
         len_mm = [m['lenMm'].to_f, 4.0].max
         thk_mm = [m['thkMm'].to_f, 4.0].max
@@ -162,7 +169,7 @@ module MiniCadImporter
         end
 
         sub = panel_entities.add_group
-        sub.name  = "#{layer_name}_#{idx + 1}"
+        sub.name  = abf_group_name(layer_name, idx)
         sub.layer = tag if tag
 
         face = sub.entities.add_face(pts3d)
@@ -234,12 +241,12 @@ module MiniCadImporter
         u_v  = GeometryBuilder.vec_unit(eb['uAxis'], [1, 0, 0])
         v_v  = GeometryBuilder.vec_unit(eb['vAxis'], [0, 1, 0])
         n_v  = GeometryBuilder.vec_unit(eb['normal'], [0, 0, 1])
-        c_pt = GeometryBuilder.pt_mm(eb['center']).offset(n_v, GeometryBuilder.mm(0.18))
+        c_pt = GeometryBuilder.pt_mm(eb['center']).offset(n_v, GeometryBuilder.mm(0.05))
         hl   = GeometryBuilder.mm([eb['lenMm'].to_f, 2.0].max * 0.5)
         hw   = GeometryBuilder.mm([eb['widthMm'].to_f, 2.0].max * 0.5)
 
         sub = panel_entities.add_group
-        sub.name  = "#{tag_name}_#{idx + 1}"
+        sub.name  = abf_group_name(tag_name, idx)
         sub.layer = tag if tag
 
         p0 = c_pt.offset(u_v, -hl).offset(v_v, -hw)
@@ -270,12 +277,12 @@ module MiniCadImporter
       tag = GeometryBuilder.ensure_tag(model, layer_name)
       n_v = GeometryBuilder.vec_unit(swing['normal'], [0, -1, 0])
 
-      apex = GeometryBuilder.pt_mm(swing['apex']).offset(n_v, GeometryBuilder.mm(0.2))
-      c1   = GeometryBuilder.pt_mm(swing['corner1']).offset(n_v, GeometryBuilder.mm(0.2))
-      c2   = GeometryBuilder.pt_mm(swing['corner2']).offset(n_v, GeometryBuilder.mm(0.2))
+      apex = GeometryBuilder.pt_mm(swing['apex']).offset(n_v, GeometryBuilder.mm(0.05))
+      c1   = GeometryBuilder.pt_mm(swing['corner1']).offset(n_v, GeometryBuilder.mm(0.05))
+      c2   = GeometryBuilder.pt_mm(swing['corner2']).offset(n_v, GeometryBuilder.mm(0.05))
 
       sub = panel_entities.add_group
-      sub.name  = layer_name
+      sub.name  = abf_group_name(layer_name)
       sub.layer = tag if tag
 
       e1 = sub.entities.add_line(apex, c1)
