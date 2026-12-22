@@ -276,6 +276,12 @@ function bootstrap() {
             app.setStatus('Đã tạo file trống mới.');
           } else if (act === 'open') {
             desktopOpen();
+          } else if (act === 'merge') {
+            const mergeInput = document.getElementById('file-merge-input');
+            if (mergeInput) {
+              mergeInput.value = '';
+              mergeInput.click();
+            }
           } else if (act === 'save') {
             desktopSave(false);
           } else if (act === 'save-as') {
@@ -284,6 +290,16 @@ function bootstrap() {
             app.io.exportProjectJSON('MiniCAD_Export.skmini.json');
           }
         });
+      });
+    }
+
+    const fileMergeInput = document.getElementById('file-merge-input');
+    if (fileMergeInput) {
+      fileMergeInput.addEventListener('change', async () => {
+        const file = fileMergeInput.files && fileMergeInput.files[0];
+        fileMergeInput.value = '';
+        if (!file) return;
+        await app.io.importMergeProjectJSONFile(file);
       });
     }
 

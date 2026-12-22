@@ -1385,6 +1385,73 @@ export class SceneModel {
     this.emit('selection', []);
   }
 
+  mergeFromJSON(data) {
+    if (!data || !Array.isArray(data.solids)) {
+      throw new Error('File không đúng định dạng MiniCAD (.minicad / .skmini.json).');
+    }
+
+    if (Array.isArray(data.tags)) {
+      for (const entry of data.tags) {
+        const key = Array.isArray(entry) ? entry[0] : entry;
+        const vis = Array.isArray(entry) ? entry[1] !== false : true;
+        if (key && !this.tags.has(key)) this.tags.set(key, vis);
+      }
+    }
+
+    const groupIdMap = new Map();
+    if (Array.isArray(data.groups)) {
+      for (const g of data.groups) {
+        if (!g || !g.id) continue;
+        let newGid = g.id;
+        if (this.groups.has(newGid)) {
+          newGid = nextEntityId('grp');
+        }
+        groupIdMap.set(g.id, newGid);
+        this.groups.set(newGid, { id: newGid, name: g.name || newGid });
+      }
+    }
+
+    const addedIds = [];
+    for (const rawSolid of data.solids) {
+      if (!rawSolid) continue;
+      const cloned = JSON.parse(JSON.stringify(rawSolid));
+      if (!cloned.id || this.solids.has(cloned.id)) {
+        cloned.id = nextEntityId('solid');
+      }
+      if (cloned.groupId) {
+        if (groupIdMap.has(cloned.groupId)) {
+          cloned.groupId = groupIdMap.get(cloned.groupId);
+        } else if (!this.groups.has(cloned.groupId)) {
+          this.groups.set(cloned.groupId, { id: cloned.groupId, name: cloned.groupName || cloned.groupId });
+        }
+      }
+      if (cloned.panelId != null) {
+        const existsPid = Array.from(this.solids.values()).some((s) => s.panelId === cloned.panelId);
+        if (existsPid) cloned.panelId = this.nextPanelId();
+      }
+      const solid = new SolidEntity(cloned);
+      this.addSolid(solid, true);
+      addedIds.push(solid.id);
+    }
+
+    if (Array.isArray(data.guides)) {
+      for (const rawGuide of data.guides) {
+        if (!rawGuide) continue;
+        const clonedG = JSON.parse(JSON.stringify(rawGuide));
+        if (!clonedG.id || this.guides.has(clonedG.id)) {
+          clonedG.id = nextEntityId('guide');
+        }
+        const g = new GuideEntity(clonedG);
+        this.guides.set(g.id, g);
+      }
+    }
+
+    this.setSelection(addedIds, []);
+    this.emit('change', { reason: 'merge_json', addedIds });
+    this.emit('guides', { reason: 'merge_json' });
+    return addedIds;
+  }
+
   loadSampleCabinet() {
     const groupName = 'Tu_Mau_800x560x810';
     const W = 800, D = 560, H = 810;

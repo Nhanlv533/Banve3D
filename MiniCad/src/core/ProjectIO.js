@@ -159,6 +159,39 @@ export class ProjectIO {
     });
   }
 
+  importMergeProjectJSONFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result || '{}'));
+          const before = this.app.model.toJSON();
+          const addedIds = this.app.model.mergeFromJSON(data);
+          const after = this.app.model.toJSON();
+          if (this.app.commands) {
+            const model = this.app.model;
+            this.app.commands.undoStack.push({
+              label: `Chèn thêm "${file.name}" (${addedIds.length} khối)`,
+              execute() { model.loadFromJSON(after); },
+              undo() { model.loadFromJSON(before); },
+            });
+            this.app.commands.redoStack.length = 0;
+            if (typeof this.app.commands._notify === 'function') this.app.commands._notify();
+          }
+          this.app.viewport.zoomExtents();
+          this.saveToLocalStorage();
+          this.app.setStatus(`✔ Đã chèn thêm ${addedIds.length} đối tượng từ "${file.name}" vào cảnh hiện tại.`);
+          resolve(addedIds.length);
+        } catch (err) {
+          this.app.setStatus(`Lỗi chèn file: ${err.message}`);
+          reject(err);
+        }
+      };
+      reader.onerror = () => reject(new Error('Không đọc được file.'));
+      reader.readAsText(file, 'utf-8');
+    });
+  }
+
   /**
    * Xuất sang SketchUp chuẩn COLLADA (.DAE) — File > Import trực tiếp trong SketchUp Pro 2023/2026:
    * - Dùng đúng đơn vị gốc của SketchUp (<unit name="inch" meter="0.0254"/>) & tọa độ thế giới (KHÔNG lỗi lệch scale matrix / Z-fighting!)
