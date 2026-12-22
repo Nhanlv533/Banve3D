@@ -19,6 +19,7 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   font-family: var(--app-font, "Segoe UI", Tahoma, Arial, sans-serif);
   font-size: 12.5px;
@@ -35,6 +36,7 @@ button, input, select, textarea {
   flex-direction: column;
   width: 100%;
   height: 100%;
+  height: 100dvh;
 }
 
 /* TOP NAVIGATION BAR */
@@ -1721,7 +1723,7 @@ button, input, select, textarea {
   .nc-topbar {
     height: auto !important;
     flex-wrap: wrap !important;
-    padding: 6px 8px 0 !important;
+    padding: calc(6px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)) !important;
     gap: 6px !important;
   }
   .nc-brand {
@@ -1785,9 +1787,10 @@ button, input, select, textarea {
     inset: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
+    height: 100dvh !important;
     z-index: 60 !important;
     background: #ffffff !important;
-    padding: 12px !important;
+    padding: calc(12px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
     overflow-y: auto !important;
   }
   .nc-layers-side.mob-open {
@@ -1818,19 +1821,20 @@ button, input, select, textarea {
     flex: 1 1 auto !important;
     min-width: 0 !important;
     max-width: 100% !important;
+    min-height: 38px !important;
   }
   .nc-sheets-grid {
     grid-template-columns: 1fr !important;
     gap: 10px !important;
   }
 
-  /* Footer: nút Xuất G-Code to rõ full-width */
+  /* Footer: nút Xuất G-Code to rõ full-width + safe-area dưới */
   .nc-footer {
     height: auto !important;
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 6px !important;
-    padding: 8px 10px !important;
+    padding: 8px max(10px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)) !important;
   }
   .nc-footer-info {
     font-size: 11.5px !important;
@@ -1841,7 +1845,9 @@ button, input, select, textarea {
   }
   #btn-export-all-nc {
     width: 100% !important;
+    min-height: 44px !important;
     justify-content: center !important;
+    font-size: 14px !important;
   }
 
   /* Các màn hình 2-3 cột (Chi tiết tấm, Cấu hình dao, Bảng dao, Post, Cài đặt chung, Lịch sử) */
@@ -1872,5 +1878,32 @@ button, input, select, textarea {
     display: block;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+  }
+  /* Ghi đè các min-width inline trên nhãn form để không ép vỡ màn hình 360px */
+  .nc-settings-shell span[style*="min-width"],
+  .nc-tc-shell span[style*="min-width"],
+  .nc-modal span[style*="min-width"] {
+    min-width: 96px !important;
+  }
+  /* Full-screen sheet cho modal trên mobile */
+  .nc-modal-backdrop {
+    padding: 0 !important;
+    align-items: stretch !important;
+  }
+  .nc-modal.sm,
+  .nc-modal.md,
+  .nc-modal.lg,
+  .nc-modal.xl {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .nc-btn,
+  .nc-nav-btn {
+    min-height: 38px;
   }
 }

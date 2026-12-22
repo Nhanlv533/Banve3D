@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MiniCAD — CAD 3D &amp; CNC Nội Thất</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="manifest" href="./manifest.json" />
@@ -45,9 +45,9 @@
         <button id="btn-redo" class="tbtn" title="Làm lại (Ctrl+Y)" disabled>↷ Làm lại</button>
       </div>
 
-      <div class="tb-sep"></div>
+      <div class="tb-sep tb-desktop-only"></div>
 
-      <div class="tb-group" title="Góc nhìn chuẩn SketchUp">
+      <div class="tb-group tb-desktop-only" title="Góc nhìn chuẩn SketchUp">
         <button class="tbtn" data-cam="iso">Iso</button>
         <button class="tbtn" data-cam="front">Trước</button>
         <button class="tbtn" data-cam="back">Sau</button>
@@ -57,22 +57,22 @@
         <button id="btn-zoom-extents" class="tbtn" title="Vừa khít mô hình (Shift+Z)">⤢ Vừa khung</button>
       </div>
 
-      <div class="tb-sep"></div>
+      <div class="tb-sep tb-desktop-only"></div>
 
-      <div class="tb-group">
+      <div class="tb-group tb-desktop-only">
         <button id="btn-proj-persp" class="tbtn active" title="Chiếu phối cảnh (Perspective)">Phối cảnh</button>
         <button id="btn-proj-ortho" class="tbtn" title="Chiếu song song (Parallel Projection)">Song song</button>
       </div>
 
-      <div class="tb-sep"></div>
+      <div class="tb-sep tb-desktop-only"></div>
 
-      <div class="tb-group">
+      <div class="tb-group tb-desktop-only">
         <button id="btn-xray" class="tbtn" title="Chế độ nhìn xuyên thấu (Alt+X)">X-Ray</button>
       </div>
 
       <div class="spacer"></div>
 
-      <div class="tb-group">
+      <div class="tb-group tb-desktop-only">
         <!-- Menu Khối Solid / Boolean / Group -->
         <div class="dropdown">
           <button id="btn-solid-menu" class="tbtn dropdown-trigger" title="Công cụ Boolean & Group">Khối Solid ▾</button>
@@ -87,8 +87,13 @@
             <button class="dd-item" data-act="group-explode"><span>◫ Tách Group (Explode)</span><small>Ctrl+E</small></button>
           </div>
         </div>
+      </div>
 
-        <input id="file-open-input" type="file" accept=".json,.minidraw,.minicad" style="display:none;" />
+      <input id="file-open-input" type="file" accept=".json,.minidraw,.minicad" style="display:none;" />
+
+      <!-- Nút chỉ hiện trên mobile (<= 900px) -->
+      <div class="tb-group mob-only">
+        <button id="btn-mob-more" class="tbtn mob-icon-btn" type="button" title="Góc nhìn, X-Ray &amp; Khối Solid">⋯</button>
       </div>
     </header>
 
@@ -434,15 +439,52 @@
     </div>
 
     <!-- THANH THAO TÁC NHANH CHO ĐIỆN THOẠI / IPAD (ẨN TRÊN PC > 900px) -->
+    <div id="mob-vcb-pop" class="mob-vcb-pop" style="display:none;">
+      <span id="mob-vcb-lbl" class="mob-vcb-lbl">Kích thước</span>
+      <input id="mob-vcb-input" class="mob-vcb-input" type="text" inputmode="decimal" placeholder="Nhập mm / tỉ lệ..." autocomplete="off" />
+      <button id="mob-vcb-ok" class="mob-btn primary" type="button" title="Xác nhận (Enter)">✓</button>
+      <button id="mob-vcb-close" class="mob-btn" type="button" title="Đóng">✕</button>
+    </div>
+
     <div id="mobile-quick-bar" class="mobile-quick-bar">
       <button id="mob-box" class="mob-btn" type="button" title="Bật/tắt chế độ quét khung chọn nhiều tấm">Quét</button>
       <button id="mob-all" class="mob-btn" type="button" title="Chọn toàn bộ tấm đang hiện">Hết</button>
-      <button id="mob-undo" class="mob-btn" type="button" title="Hoàn tác">↶</button>
       <button id="mob-esc" class="mob-btn" type="button" title="Hủy / Esc">Esc</button>
       <button id="mob-tab" class="mob-btn" type="button" title="Đổi chế độ (Tab)">Tab</button>
-      <div class="mob-vcb-wrap">
-        <input id="mob-vcb-input" class="mob-vcb-input" type="text" inputmode="decimal" placeholder="Nhập mm / tỉ lệ..." autocomplete="off" />
-        <button id="mob-vcb-ok" class="mob-btn primary" type="button" title="Xác nhận (Enter)">✓</button>
+      <button id="btn-mob-cnc" class="mob-btn" type="button" title="Mở bộ công cụ CNC / Tem nhãn / Nesting / Studio">CNC</button>
+      <button id="mob-vcb-toggle" class="mob-btn primary mob-vcb-btn" type="button" title="Nhập kích thước / mm">mm</button>
+    </div>
+
+    <!-- BACKDROP & SHEET MENU (CHỈ HIỆN TRÊN MOBILE) -->
+    <div id="mob-backdrop" class="mob-backdrop"></div>
+    <div id="mob-more-sheet" class="mob-more-sheet" aria-hidden="true">
+      <div class="mob-sheet-head">
+        <strong>Góc nhìn &amp; Khối Solid</strong>
+        <button id="btn-mob-more-close" class="micon-btn" type="button" title="Đóng">✕</button>
+      </div>
+      <div class="mob-sheet-sec">Góc nhìn chuẩn</div>
+      <div class="mob-sheet-grid">
+        <button type="button" class="mob-sheet-btn" data-mob-cam="iso">Iso</button>
+        <button type="button" class="mob-sheet-btn" data-mob-cam="front">Trước</button>
+        <button type="button" class="mob-sheet-btn" data-mob-cam="back">Sau</button>
+        <button type="button" class="mob-sheet-btn" data-mob-cam="left">Trái</button>
+        <button type="button" class="mob-sheet-btn" data-mob-cam="right">Phải</button>
+        <button type="button" class="mob-sheet-btn" data-mob-cam="top">Trên</button>
+      </div>
+      <button type="button" class="mob-sheet-btn full" data-mob-click="btn-zoom-extents">⤢ Vừa khung hình</button>
+      <div class="mob-sheet-sec">Hiển thị</div>
+      <div class="mob-sheet-row">
+        <button type="button" class="mob-sheet-btn" data-mob-click="btn-proj-persp">Phối cảnh</button>
+        <button type="button" class="mob-sheet-btn" data-mob-click="btn-proj-ortho">Song song</button>
+        <button type="button" class="mob-sheet-btn" data-mob-click="btn-xray">X-Ray</button>
+      </div>
+      <div class="mob-sheet-sec">Khối Solid &amp; Group</div>
+      <div class="mob-sheet-grid">
+        <button type="button" class="mob-sheet-btn" data-mob-solid="bool-subtract">✂ Trừ khối</button>
+        <button type="button" class="mob-sheet-btn" data-mob-solid="bool-union">⊕ Hợp khối</button>
+        <button type="button" class="mob-sheet-btn" data-mob-solid="bool-intersect">⊗ Giao khối</button>
+        <button type="button" class="mob-sheet-btn" data-mob-solid="group-make">▣ Make Group</button>
+        <button type="button" class="mob-sheet-btn" data-mob-solid="group-explode">◫ Explode</button>
       </div>
     </div>
 
