@@ -3523,45 +3523,70 @@ select.sx-inp {
   .sx-toolbar-dock {
     display: none !important;
   }
-  .sx-toolbar-dock.mob-open {
+  #sx-cnc-toolbar.mob-open {
     display: flex !important;
-    position: fixed;
-    left: max(8px, env(safe-area-inset-left));
-    right: max(8px, env(safe-area-inset-right));
-    bottom: calc(108px + env(safe-area-inset-bottom));
-    z-index: 68;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 10px;
-    max-height: 62dvh;
-    overflow-y: auto;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    background: var(--surface-elev);
-    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.35);
+    position: fixed !important;
+    left: max(8px, env(safe-area-inset-left)) !important;
+    right: max(8px, env(safe-area-inset-right)) !important;
+    bottom: calc(116px + env(safe-area-inset-bottom)) !important;
+    top: auto !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: 66dvh !important;
+    z-index: 68 !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    padding: 12px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 14px !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface-elev) !important;
+    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.35) !important;
   }
-  .sx-toolbar-dock.mob-open .sx-pill-group {
-    flex-wrap: wrap;
-    width: 100%;
-    gap: 6px;
-    padding: 6px;
+  #sx-cnc-toolbar.mob-open .sx-pill-group {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    width: 100% !important;
+    gap: 6px !important;
+    padding: 8px !important;
+    border-radius: 10px !important;
   }
-  .sx-toolbar-dock.mob-open .sx-tb-btn {
-    width: 42px;
-    height: 42px;
+  #sx-cnc-toolbar.mob-open .sx-tb-brand {
+    width: 100% !important;
+    border-right: 0 !important;
+    margin-right: 0 !important;
+    padding: 0 2px 4px !important;
+    font-size: 11px !important;
+    border-bottom: 1px solid var(--border) !important;
   }
-  .sx-toolbar-dock.mob-open .sx-drawing-studio-wrap {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+  #sx-cnc-toolbar.mob-open .sx-tb-btn {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 8px !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface-alt) !important;
   }
-  .sx-toolbar-dock.mob-open .sx-btn-nc-pro,
-  .sx-toolbar-dock.mob-open .sx-btn-drawing-pro {
-    width: 100%;
-    min-height: 44px;
-    justify-content: center;
+  #sx-cnc-toolbar.mob-open .sx-tb-btn svg {
+    width: 21px !important;
+    height: 21px !important;
+  }
+  #sx-cnc-toolbar.mob-open .sx-drawing-studio-wrap {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    margin-left: 0 !important;
+  }
+  #sx-cnc-toolbar.mob-open .sx-btn-nc-pro,
+  #sx-cnc-toolbar.mob-open .sx-btn-drawing-pro {
+    width: 100% !important;
+    min-height: 44px !important;
+    justify-content: center !important;
   }
 
   .workspace {
@@ -3570,6 +3595,7 @@ select.sx-inp {
     min-height: 0;
   }
 
+  .viewport-container,
   .viewport-wrap {
     order: 1;
     flex: 1 1 auto;
@@ -3584,18 +3610,19 @@ select.sx-inp {
     display: none !important;
   }
 
-  /* Thanh công cụ vẽ dưới cùng: 1 hàng cuốt ngang, nút 42x42 chuẩn ngón tay */
+  /* Thanh công cụ vẽ dưới cùng: 1 hàng cuộn ngang gọn sạch, nút chuẩn ngón tay */
   .tool-rail {
     order: 2;
     width: 100% !important;
     height: auto !important;
     flex-direction: row !important;
-    overflow-x: auto;
-    overflow-y: hidden;
+    align-items: center !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
     border-right: 0 !important;
     border-top: 1px solid var(--border);
     padding: 5px max(8px, env(safe-area-inset-left)) 5px max(8px, env(safe-area-inset-right)) !important;
-    gap: 5px !important;
+    gap: 4px !important;
     flex-shrink: 0;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
@@ -3604,20 +3631,40 @@ select.sx-inp {
   .tool-rail::-webkit-scrollbar { display: none; }
   .tool-rail .rail-section {
     flex-direction: row !important;
-    gap: 5px !important;
+    align-items: center !important;
+    gap: 4px !important;
     flex-shrink: 0;
+  }
+  .tool-rail .rail-title,
+  .tool-rail .tool-btn kbd {
+    display: none !important;
   }
   .tool-rail .rail-sep {
     width: 1px !important;
-    height: 26px !important;
-    margin: 0 2px !important;
+    height: 30px !important;
+    margin: 0 3px !important;
     flex-shrink: 0;
   }
+  .tool-rail .tool-btn,
   .tool-rail .rbtn {
-    width: 42px !important;
-    height: 42px !important;
-    flex: 0 0 42px !important;
-    border-radius: 8px;
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    flex: 0 0 48px !important;
+    justify-content: center !important;
+    padding: 4px 2px !important;
+    gap: 2px !important;
+    border-radius: 8px !important;
+  }
+  .tool-rail .tool-btn svg {
+    width: 19px !important;
+    height: 19px !important;
+    flex-shrink: 0;
+  }
+  .tool-rail .tool-btn span {
+    font-size: 9.5px !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
   }
 
   /* Khay phải mở dạng ngăn kéo full chiều cao + backdrop mờ */
