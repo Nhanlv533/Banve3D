@@ -12,7 +12,7 @@ require 'extensions.rb'
 module MiniCadImporter
   PLUGIN_ID      = 'minicad_importer'
   PLUGIN_NAME    = 'MiniCAD Importer'
-  PLUGIN_VERSION = '1.0.2'
+  PLUGIN_VERSION = '1.1.0'
   PLUGIN_DIR     = File.join(__dir__, PLUGIN_ID)
 
   unless file_loaded?(__FILE__)
@@ -20,7 +20,7 @@ module MiniCadImporter
       PLUGIN_NAME,
       File.join(PLUGIN_DIR, 'main')
     )
-    ext.description = 'Nhập trực tiếp file .skmini.json & .minicad từ MiniCAD vào SketchUp (3D Solid, Group, Tem 3D, ABF_XE_RANH, ABF_BVE, Cam/Chốt/Mộng/Chỉ cạnh).'
+    ext.description = 'Cầu nối 2 chiều MiniCAD ↔ SketchUp (.skmini.json & .minicad): Nhập & Xuất 3D Solid, Group, Tem 3D, ABF_XE_RANH, ABF_BVE, Cam/Chốt/Mộng/Chỉ cạnh.'
     ext.version     = PLUGIN_VERSION
     ext.copyright   = '2026 MiniCAD / Nhanlv533'
     ext.creator     = 'MiniCAD Team'

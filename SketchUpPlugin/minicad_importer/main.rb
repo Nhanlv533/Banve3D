@@ -4,6 +4,7 @@ require 'json'
 require_relative 'geometry_builder'
 require_relative 'cnc_builder'
 require_relative 'label_builder'
+require_relative 'exporter'
 
 module MiniCadImporter
   module Main
@@ -123,23 +124,38 @@ module MiniCadImporter
       return if @ui_loaded
 
       @ui_loaded = true
-      cmd = UI::Command.new('Nhập từ MiniCAD (.skmini.json / .minicad)') { import_dialog }
-      cmd.tooltip = 'Nhập file từ MiniCAD'
-      cmd.status_bar_text = 'Nhập mô hình 3D, Tem nhãn & trọn bộ CNC (ABF_XE_RANH, ABF_BVE, Cam/Chốt/Mộng) từ MiniCAD.'
+      cmd_in = UI::Command.new('Nhập từ MiniCAD (.skmini.json / .minicad)') { import_dialog }
+      cmd_in.tooltip = 'Nhập file từ MiniCAD'
+      cmd_in.status_bar_text = 'Nhập mô hình 3D, Tem nhãn & trọn bộ CNC (ABF_XE_RANH, ABF_BVE, Cam/Chốt/Mộng) từ MiniCAD.'
 
-      icon_svg = File.join(MiniCadImporter::PLUGIN_DIR, 'icons', 'import_minicad.svg')
-      icon_png = File.join(MiniCadImporter::PLUGIN_DIR, 'icons', 'import_minicad.png')
-      icon_path = File.exist?(icon_svg) ? icon_svg : icon_png
-      if File.exist?(icon_path)
-        cmd.small_icon = icon_path
-        cmd.large_icon = icon_path
+      in_svg = File.join(MiniCadImporter::PLUGIN_DIR, 'icons', 'import_minicad.svg')
+      in_png = File.join(MiniCadImporter::PLUGIN_DIR, 'icons', 'import_minicad.png')
+      in_path = File.exist?(in_svg) ? in_svg : in_png
+      if File.exist?(in_path)
+        cmd_in.small_icon = in_path
+        cmd_in.large_icon = in_path
+      end
+
+      cmd_out = UI::Command.new('Xuất sang MiniCAD (.minicad / .skmini.json)') { Exporter.export_dialog }
+      cmd_out.tooltip = 'Xuất sang MiniCAD (Đang chọn hoặc toàn bộ)'
+      cmd_out.status_bar_text = 'Xuất mô hình 3D (Extrude + Mesh), Group, Vật liệu & dữ liệu ABF/CNC sang MiniCAD.'
+
+      out_svg = File.join(MiniCadImporter::PLUGIN_DIR, 'icons', 'export_minicad.svg')
+      out_png = File.join(MiniCadImporter::PLUGIN_DIR, 'icons', 'export_minicad.png')
+      out_path = File.exist?(out_svg) ? out_svg : out_png
+      if File.exist?(out_path)
+        cmd_out.small_icon = out_path
+        cmd_out.large_icon = out_path
       end
 
       menu = UI.menu('Extensions')
-      menu.add_item(cmd)
+      sub = menu.add_submenu('MiniCAD Bridge')
+      sub.add_item(cmd_in)
+      sub.add_item(cmd_out)
 
       tb = UI::Toolbar.new('MiniCAD Importer')
-      tb.add_item(cmd)
+      tb.add_item(cmd_in)
+      tb.add_item(cmd_out)
       tb.restore
     end
   end

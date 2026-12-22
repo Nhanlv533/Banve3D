@@ -28,7 +28,8 @@
           <button id="btn-file-menu" class="tbtn dropdown-trigger" title="Quản lý tệp dự án">Tệp ▾</button>
           <div id="menu-file" class="dropdown-menu">
             <button class="dd-item" data-file-act="new"><span>📄 Tạo mới</span><small>Trống</small></button>
-            <button class="dd-item" data-file-act="open"><span>📂 Mở file (.minicad / .minidraw)...</span><small>Ctrl+O</small></button>
+            <button class="dd-item" data-file-act="open"><span>📂 Mở file (.minicad / .skmini.json)...</span><small>Thay thế</small></button>
+            <button class="dd-item" data-file-act="merge"><span>➕ Chèn thêm từ SketchUp / MiniCAD...</span><small>Gộp cảnh</small></button>
             <div class="dd-sep"></div>
             <button class="dd-item" data-file-act="save"><span>💾 Lưu (.minicad)</span><small>Ctrl+S</small></button>
             <button class="dd-item" data-file-act="save-as"><span>💾 Lưu thành...</span><small>Ctrl+Shift+S</small></button>
@@ -90,6 +91,7 @@
       </div>
 
       <input id="file-open-input" type="file" accept=".json,.minidraw,.minicad" style="display:none;" />
+      <input id="file-merge-input" type="file" accept=".json,.minidraw,.minicad" style="display:none;" />
 
       <!-- Nút chỉ hiện trên mobile (<= 900px) -->
       <div class="tb-group mob-only">
