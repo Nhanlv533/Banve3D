@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MiniCAD — Xuất Layout • WEB View</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -321,9 +321,58 @@
     </div>
   </div>
 
+  <div id="ds-mob-backdrop" class="ds-mob-backdrop"></div>
+  <div class="ds-mob-bar" aria-label="Bảng điều khiển mobile">
+    <button id="btn-ds-mob-pages" type="button" class="btn ds-mob-btn">☰ Trang / Nhà</button>
+    <button id="btn-ds-mob-fit" type="button" class="btn ds-mob-btn">⤢ Fit</button>
+    <button id="btn-ds-mob-props" type="button" class="btn ds-mob-btn">⚙ Thuộc tính</button>
+  </div>
+
   <script src="web_api.js"></script>
   <script src="minidraw_bridge.js"></script>
   <script src="renderer.js"></script>
   <script src="app.js"></script>
+  <script>
+    (function () {
+      const left = document.querySelector('.panel-left');
+      const right = document.querySelector('.panel-right');
+      const backdrop = document.getElementById('ds-mob-backdrop');
+      const btnPages = document.getElementById('btn-ds-mob-pages');
+      const btnProps = document.getElementById('btn-ds-mob-props');
+      const btnFit = document.getElementById('btn-ds-mob-fit');
+      const closeAll = () => {
+        left?.classList.remove('mob-open');
+        right?.classList.remove('mob-open');
+        backdrop?.classList.remove('open');
+      };
+      btnPages?.addEventListener('click', () => {
+        const willOpen = !left?.classList.contains('mob-open');
+        closeAll();
+        if (willOpen) {
+          left?.classList.add('mob-open');
+          backdrop?.classList.add('open');
+        }
+      });
+      btnProps?.addEventListener('click', () => {
+        const willOpen = !right?.classList.contains('mob-open');
+        closeAll();
+        if (willOpen) {
+          right?.classList.add('mob-open');
+          backdrop?.classList.add('open');
+        }
+      });
+      btnFit?.addEventListener('click', () => {
+        document.getElementById('btn-zoom-fit')?.click();
+        closeAll();
+      });
+      backdrop?.addEventListener('click', closeAll);
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 900) closeAll();
+      });
+      if (window.innerWidth <= 900) {
+        window.setTimeout(() => document.getElementById('btn-zoom-fit')?.click(), 350);
+      }
+    })();
+  </script>
 </body>
 </html>
