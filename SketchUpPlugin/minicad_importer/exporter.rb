@@ -143,10 +143,9 @@ module MiniCadImporter
           ctx[:solids] << solid
           ctx[:stats][:solids] += 1
         end
-        return
       end
 
-      # Group / Component cha (VD: Tủ, Giường, Bàn...)
+      # Group / Component cha (VD: Tủ, Giường, Bàn...) hoặc Group con lồng trong Group có mặt
       children = ents.select { |c| container?(c) && !(c.respond_to?(:hidden?) && c.hidden?) && !abf_or_label_container?(c) }
       return if children.empty?
 
@@ -301,47 +300,61 @@ module MiniCadImporter
 
     # =========================================================================
     # NHẬN DẠNG KHỐI EXTRUDE PHẲNG (2 mặt đáy song song + các mặt bên vuông góc)
+    # - Tính pháp tuyến hình học trực tiếp từ đỉnh thế giới (Newell) -> miễn nhiễm Scale -1 / Mirror / DC co giãn
+    # - Đùn đúng chiều base -> opp, chặn lỗ khoét trong (inner loops) và đối chiếu World BBox (< 0.05 mm)
     # =========================================================================
     def try_extract_extrude(faces, world_xf)
       return nil if faces.length < 5 || faces.length > 64
 
-      # Tìm cặp mặt đối diện có diện tích lớn nhất & song song nhau
+      all_world_pts = []
       face_info = faces.map do |f|
-        n_w = (world_xf * f.normal)
-        next nil if n_w.length < 1e-6
-
-        n_w = n_w.normalize
         pts_w = f.outer_loop.vertices.map { |v| world_xf * v.position }
-        area = polygon_area_3d(pts_w, n_w)
-        { face: f, normal: n_w, pts: pts_w, area: area }
+        all_world_pts.concat(pts_w)
+        n_w, area = polygon_newell_normal_and_area(pts_w)
+        next nil if n_w.nil? || area < 1e-6
+
+        has_holes = f.respond_to?(:loops) && f.loops.length > 1
+        { face: f, normal: n_w, pts: pts_w, area: area, has_holes: has_holes }
       end.compact
       return nil if face_info.length < 5
 
       face_info.sort_by! { |fi| -fi[:area] }
       base = face_info[0]
+      return nil if base[:has_holes]
+
+      p0_base = base[:pts].first
+      base_n  = base[:normal]
       opp = face_info[1..].find do |fi|
-        fi[:normal].dot(base[:normal]) < -0.999 && (fi[:area] - base[:area]).abs <= [base[:area] * 0.02, 0.01].max
+        !fi[:has_holes] &&
+          fi[:normal].dot(base_n).abs > 0.999 &&
+          (fi[:area] - base[:area]).abs <= [base[:area] * 0.02, 0.01].max &&
+          (fi[:pts].first - p0_base).dot(base_n).abs > 1e-3
       end
       return nil unless opp
 
       # Kiểm tra mọi mặt còn lại đều vuông góc với pháp tuyến đáy
       side_ok = face_info.all? do |fi|
-        fi.equal?(base) || fi.equal?(opp) || fi[:normal].dot(base[:normal]).abs < 0.02
+        fi.equal?(base) || fi.equal?(opp) || fi[:normal].dot(base_n).abs < 0.02
       end
       return nil unless side_ok
 
-      # Tính chiều dày (khoảng cách giữa 2 mặt đáy)
-      p0_base = base[:pts].first
-      p0_opp  = opp[:pts].first
-      signed_d = (p0_opp - p0_base).dot(base[:normal])
-      # Chọn mặt làm gốc sao cho đùn theo chiều dương +n_axis
-      start_face = signed_d >= 0 ? base : opp
-      n_axis = signed_d >= 0 ? base[:normal] : opp[:normal]
+      # Hướng đùn LUÔN đi từ mặt base TỚI mặt opp (tránh lỗi nhảy lệch 1 chiều dày ±17.5mm!)
+      p0_opp   = opp[:pts].first
+      signed_d = (p0_opp - p0_base).dot(base_n)
       depth_in = signed_d.abs
       return nil if depth_in < 1e-3
 
-      # Tạo hệ trục (u_axis, v_axis, n_axis) tay phải căn theo cạnh dài nhất của profile
-      pts = start_face[:pts]
+      n_axis = signed_d >= 0 ? base_n : Geom::Vector3d.new(-base_n.x, -base_n.y, -base_n.z)
+
+      # Kiểm tra mọi đỉnh của khối chỉ nằm trên mặt đáy (w ≈ 0) hoặc mặt đối diện (w ≈ depth_in)
+      plane_tol = 0.002 # ~0.05 mm
+      return nil unless all_world_pts.all? do |p|
+        w = (p - p0_base).dot(n_axis)
+        w.abs <= plane_tol || (w - depth_in).abs <= plane_tol
+      end
+
+      # Tạo hệ trục (u_axis, v_axis, n_axis) tay phải căn theo cạnh dài nhất của profile mặt base
+      pts = base[:pts]
       best_edge = nil
       best_len = 0.0
       pts.each_with_index do |a, i|
@@ -368,18 +381,26 @@ module MiniCadImporter
       min_v = uvs.map { |_, v| v }.min
       max_v = uvs.map { |_, v| v }.max
 
-      shifted_o = o_pt.offset(u_axis, min_u).offset(v_axis, min_v)
+      shifted_o  = o_pt.offset(u_axis, min_u).offset(v_axis, min_v)
+      origin_mm  = pt_to_mm(shifted_o)
+      axis_u_arr = vec_to_arr(u_axis)
+      axis_v_arr = vec_to_arr(v_axis)
+      axis_n_arr = vec_to_arr(n_axis)
       profile_mm = uvs.map { |u, v| [in_to_mm(u - min_u), in_to_mm(v - min_v)] }
+      depth_mm   = in_to_mm(depth_in)
 
-      dims_mm = [in_to_mm(max_u - min_u), in_to_mm(max_v - min_v), in_to_mm(depth_in)].sort
+      # Chốt chặn đối chiếu World BBox (mm): nếu sai lệch > 0.05 mm so với SketchUp -> tự rơi về mesh
+      return nil unless extrude_matches_world_bbox?(all_world_pts, origin_mm, axis_u_arr, axis_v_arr, axis_n_arr, profile_mm, depth_mm, 0.05)
+
+      dims_mm = [in_to_mm(max_u - min_u), in_to_mm(max_v - min_v), depth_mm].sort
       {
-        geomType:    'extrude',
-        origin:      pt_to_mm(shifted_o),
-        axisU:       vec_to_arr(u_axis),
-        axisV:       vec_to_arr(v_axis),
-        axisN:       vec_to_arr(n_axis),
+        geomType:    'extruded',
+        origin:      origin_mm,
+        axisU:       axis_u_arr,
+        axisV:       axis_v_arr,
+        axisN:       axis_n_arr,
         profile:     profile_mm,
-        depth:       in_to_mm(depth_in),
+        depth:       depth_mm,
         thicknessMm: dims_mm[0],
         spanU:       dims_mm[2],
         spanV:       dims_mm[1],
@@ -389,26 +410,68 @@ module MiniCadImporter
       nil
     end
 
-    def polygon_area_3d(pts, normal)
-      return 0.0 if pts.length < 3
+    def polygon_newell_normal_and_area(pts)
+      return [nil, 0.0] if pts.length < 3
 
-      p0 = pts[0]
-      acc = 0.0
-      (1...(pts.length - 1)).each do |i|
-        e1 = pts[i] - p0
-        e2 = pts[i + 1] - p0
-        acc += e1.cross(e2).dot(normal)
+      nx = 0.0; ny = 0.0; nz = 0.0
+      n = pts.length
+      n.times do |i|
+        a = pts[i]
+        b = pts[(i + 1) % n]
+        nx += (a.y - b.y) * (a.z + b.z)
+        ny += (a.z - b.z) * (a.x + b.x)
+        nz += (a.x - b.x) * (a.y + b.y)
       end
-      acc.abs * 0.5
+      v = Geom::Vector3d.new(nx, ny, nz)
+      len = v.length
+      return [nil, 0.0] if len < 1e-9
+
+      [v.normalize, len * 0.5]
+    end
+
+    def extrude_matches_world_bbox?(world_pts_in, origin_mm, au, av, an, profile_mm, depth_mm, tol_mm = 0.05)
+      s_min = [Float::INFINITY, Float::INFINITY, Float::INFINITY]
+      s_max = [-Float::INFINITY, -Float::INFINITY, -Float::INFINITY]
+      world_pts_in.each do |p|
+        x = p.x.to_f * IN_TO_MM; y = p.y.to_f * IN_TO_MM; z = p.z.to_f * IN_TO_MM
+        s_min[0] = x if x < s_min[0]; s_max[0] = x if x > s_max[0]
+        s_min[1] = y if y < s_min[1]; s_max[1] = y if y > s_max[1]
+        s_min[2] = z if z < s_min[2]; s_max[2] = z if z > s_max[2]
+      end
+
+      r_min = [Float::INFINITY, Float::INFINITY, Float::INFINITY]
+      r_max = [-Float::INFINITY, -Float::INFINITY, -Float::INFINITY]
+      [0.0, depth_mm].each do |w|
+        profile_mm.each do |u, v|
+          3.times do |k|
+            val = origin_mm[k] + au[k] * u + av[k] * v + an[k] * w
+            r_min[k] = val if val < r_min[k]
+            r_max[k] = val if val > r_max[k]
+          end
+        end
+      end
+
+      3.times do |k|
+        return false if (s_min[k] - r_min[k]).abs > tol_mm
+        return false if (s_max[k] - r_max[k]).abs > tol_mm
+      end
+      true
+    end
+
+    def xf_determinant(xf)
+      xf.xaxis.cross(xf.yaxis).dot(xf.zaxis)
+    rescue StandardError
+      1.0
     end
 
     # =========================================================================
-    # XUẤT DẠNG MESH (Cho khối cong / khấu phức tạp / Boolean)
+    # XUẤT DẠNG MESH (Cho khối cong / khấu phức tạp / lỗ khoét / Boolean)
     # =========================================================================
     def extract_mesh(faces, world_xf)
       positions = []
       indices = []
       v_offset = 0
+      mirrored = xf_determinant(world_xf) < 0.0
       min_x = Float::INFINITY; max_x = -Float::INFINITY
       min_y = Float::INFINITY; max_y = -Float::INFINITY
       min_z = Float::INFINITY; max_z = -Float::INFINITY
@@ -429,7 +492,14 @@ module MiniCadImporter
           tri = pm.polygon_at(ti)
           next unless tri.is_a?(Array) && tri.length >= 3
 
-          indices.push(v_offset + tri[0].abs - 1, v_offset + tri[1].abs - 1, v_offset + tri[2].abs - 1)
+          i0 = v_offset + tri[0].abs - 1
+          i1 = v_offset + tri[1].abs - 1
+          i2 = v_offset + tri[2].abs - 1
+          if mirrored
+            indices.push(i0, i2, i1)
+          else
+            indices.push(i0, i1, i2)
+          end
         end
         v_offset += pm.count_points
       end
