@@ -603,7 +603,7 @@ export class SanXuatCncEngine {
 
           const ovLen = rangeOverlap(pa.min[ed.lenAxis], pa.max[ed.lenAxis], pb.min[ed.lenAxis], pb.max[ed.lenAxis]);
           const ovThk = rangeOverlap(pa.min[pa.thkAxisIdx], pa.max[pa.thkAxisIdx], pb.min[pa.thkAxisIdx], pb.max[pa.thkAxisIdx]);
-          if (!ovLen || !ovThk || ovLen[2] < 25.0 || ovThk[2] < pa.thkMm * 0.6) continue;
+          if (!ovLen || !ovThk || ovLen[2] < 80.0 || ovThk[2] < pa.thkMm * 0.6) continue;
 
           const key = `${pa.solid.id}_${pb.solid.id}_${ed.axis}_${ed.sign}_${Math.round(ovLen[0])}`;
           if (seen.has(key)) continue;
@@ -669,12 +669,23 @@ export class SanXuatCncEngine {
   }
 
   _computePositions(lenMm, marginMm, maxSpacingMm, fixedCount, countVal) {
+    if (fixedCount) {
+      const n = Math.max(1, Math.round(Number(countVal) || 1));
+      if (n === 1) return [lenMm * 0.5];
+      const m = Math.min(marginMm, lenMm * 0.35);
+      const span = lenMm - 2 * m;
+      if (span < 10) return [lenMm * 0.5];
+      const pts = [];
+      for (let i = 0; i < n; i++) pts.push(m + (span * i) / (n - 1));
+      return pts;
+    }
+
+    if (lenMm < 120) return [lenMm * 0.5];
     const m = Math.min(marginMm, lenMm * 0.35);
     const span = lenMm - 2 * m;
-    if (span < 10) return [lenMm * 0.5];
+    if (span < 28) return [lenMm * 0.5];
 
-    let n = fixedCount ? Math.max(1, countVal) : Math.max(2, Math.ceil(span / maxSpacingMm) + 1);
-    if (n === 1) return [lenMm * 0.5];
+    const n = Math.max(2, Math.ceil(span / maxSpacingMm) + 1);
     const pts = [];
     for (let i = 0; i < n; i++) {
       pts.push(m + (span * i) / (n - 1));

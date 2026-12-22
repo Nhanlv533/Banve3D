@@ -551,7 +551,17 @@ export class SanXuatUiController {
         <div class="sx-row"><span>Tâm Cam cách mép</span><input id="sx-cam-sb" type="number" class="sx-inp" value="${cfg.camSetbackMm}" step="1" /></div>
         <div class="sx-row"><span>Lỗ Chốt (mm)</span><input id="sx-chot-d" type="number" class="sx-inp" value="${cfg.chotDiaMm}" step="0.5" /></div>
         <div class="sx-row"><span>Cách hai đầu (mm)</span><input id="sx-cam-m" type="number" class="sx-inp" value="${cfg.camMarginMm}" step="5" /></div>
-        <div class="sx-row"><span>Bước tối đa (mm)</span><input id="sx-cam-sp" type="number" class="sx-inp" value="${cfg.camMaxSpacingMm}" step="10" /></div>
+        <div class="sx-row">
+          <span>Số lượng</span>
+          <select id="sx-cam-mode" class="sx-inp">
+            <option value="auto" ${!cfg.camFixedCount ? 'selected' : ''}>Tự động (theo bước)</option>
+            <option value="fixed" ${cfg.camFixedCount ? 'selected' : ''}>Cố định</option>
+          </select>
+        </div>
+        ${cfg.camFixedCount
+          ? `<div class="sx-row"><span>Số bộ Cam-Chốt</span><input id="sx-cam-cnt" type="number" class="sx-inp" value="${cfg.camCount || 2}" min="1" max="12" step="1" /></div>`
+          : `<div class="sx-row"><span>Bước tối đa (mm)</span><input id="sx-cam-sp" type="number" class="sx-inp" value="${cfg.camMaxSpacingMm}" step="10" /></div>`
+        }
         <div class="sx-row"><span>Né góc nhìn Camera</span><input id="sx-cam-cam" type="checkbox" ${cfg.camHideFromCamera ? 'checked' : ''} /></div>
         <div class="sx-actions">
           <button id="sx-act-cam-run" class="sx-btn primary">Rải Cam &amp; Chốt vùng chọn</button>
@@ -564,10 +574,19 @@ export class SanXuatUiController {
         cfg.camSetbackMm = Number(this.panelBodyEl.querySelector('#sx-cam-sb').value) || 34;
         cfg.chotDiaMm = Number(this.panelBodyEl.querySelector('#sx-chot-d').value) || 5;
         cfg.camMarginMm = Number(this.panelBodyEl.querySelector('#sx-cam-m').value) || 50;
-        cfg.camMaxSpacingMm = Number(this.panelBodyEl.querySelector('#sx-cam-sp').value) || 320;
+        const modeEl = this.panelBodyEl.querySelector('#sx-cam-mode');
+        const prevFixed = Boolean(cfg.camFixedCount);
+        if (modeEl) cfg.camFixedCount = modeEl.value === 'fixed';
+        const spEl = this.panelBodyEl.querySelector('#sx-cam-sp');
+        if (spEl) cfg.camMaxSpacingMm = Number(spEl.value) || 320;
+        const cntEl = this.panelBodyEl.querySelector('#sx-cam-cnt');
+        if (cntEl) cfg.camCount = Math.max(1, Math.min(12, Math.round(Number(cntEl.value) || 2)));
         cfg.camHideFromCamera = this.panelBodyEl.querySelector('#sx-cam-cam').checked;
+        if (prevFixed !== cfg.camFixedCount) {
+          this._renderPanel('cam');
+        }
       };
-      this.panelBodyEl.querySelectorAll('input').forEach((inp) => {
+      this.panelBodyEl.querySelectorAll('input, select').forEach((inp) => {
         inp.addEventListener('input', syncCam);
         inp.addEventListener('change', syncCam);
       });
