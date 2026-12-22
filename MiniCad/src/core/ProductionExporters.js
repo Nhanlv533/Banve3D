@@ -68,6 +68,60 @@ export const VECTOR_FONT = {
   '%': [[[0.5,0],[3.5,6]], [[0.5,4.8],[1.5,4.8],[1.5,5.8],[0.5,5.8],[0.5,4.8]], [[2.5,0.2],[3.5,0.2],[3.5,1.2],[2.5,1.2],[2.5,0.2]]],
 };
 
+/**
+ * Vẽ chữ nét đơn kỹ thuật (VECTOR_FONT — giống hệt "SHEET-02") lên Canvas 2D,
+ * hoàn toàn độc lập với font cài đặt chung của ứng dụng.
+ */
+export function drawVectorStrokeText(ctx, rawText, cx, cy, charH, opts = {}) {
+  const str = String(rawText || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[^\x20-\x7E]/g, '_')
+    .toUpperCase()
+    .trim();
+  if (!str || !(charH > 1)) return;
+
+  const maxW = opts.maxW > 0 ? opts.maxW : Infinity;
+  const baseline = opts.baseline || 'middle'; // 'middle' | 'bottom' | 'top'
+  const baseUnitW = Math.max(0, (str.length - 1) * 5.4 + 4.0) / 6.0;
+  let h = charH;
+  if (baseUnitW * h > maxW && baseUnitW > 0) {
+    h = maxW / baseUnitW;
+  }
+  const minH = opts.minH || 10;
+  if (h < minH) h = minH;
+
+  const scale = h / 6.0;
+  const stepX = 5.4 * scale;
+  const totalW = Math.max(0, (str.length - 1) * stepX + 4.0 * scale);
+  const startX = cx - totalW * 0.5;
+  const topY = baseline === 'bottom' ? cy - h : (baseline === 'top' ? cy : cy - h * 0.5);
+
+  ctx.save();
+  ctx.strokeStyle = opts.color || '#111827';
+  ctx.lineWidth = opts.lineWidth || Math.max(2.2, h * 0.11);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < str.length; i++) {
+    const strokes = VECTOR_FONT[str[i]];
+    if (!strokes) continue;
+    const bx = startX + i * stepX;
+    for (const stroke of strokes) {
+      for (let k = 0; k < stroke.length - 1; k++) {
+        const [gx1, gy1] = stroke[k];
+        const [gx2, gy2] = stroke[k + 1];
+        ctx.moveTo(bx + gx1 * scale, topY + (6.0 - gy1) * scale);
+        ctx.lineTo(bx + gx2 * scale, topY + (6.0 - gy2) * scale);
+      }
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 const LAYER_STYLE_PRESETS = {
   '0':                   { aci: 7,  rgb: 16777215 },
   '_ABF_SHEET_ID':       { aci: 5,  rgb: 65343 },
@@ -1007,9 +1061,9 @@ export const STANDARD_LABEL_CSS = `
     flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
   .lbl-title-line {
-    font-size: 5.4cqw; font-weight: 800; line-height: 1.15; color: #000;
+    font-size: 4.5cqw; font-weight: 800; line-height: 1.1; color: #000;
     writing-mode: vertical-rl; text-orientation: mixed;
-    max-height: 100%; overflow: hidden; word-break: break-word; text-align: center;
+    max-height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center;
   }
   .lbl-bottom-info {
     flex-shrink: 0; border-top: 1.1px solid #000; padding-top: 1cqw;

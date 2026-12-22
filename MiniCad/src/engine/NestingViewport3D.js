@@ -3,7 +3,7 @@
 // Hiện rõ mồn một: Khổ ván 1220×2440 • Cách lề đúng 3.0mm • Khe cách ván đúng 5.0mm • Cam/Chốt/Chân Chó/Rãnh/Tem ◇ ID!
 
 import * as THREE from '../../vendor/three.module.min.js';
-import { VECTOR_FONT } from '../core/ProductionExporters.js';
+import { VECTOR_FONT, drawVectorStrokeText } from '../core/ProductionExporters.js';
 import { getSavedAppFontFamily } from '../core/SettingsManager.js';
 
 function asciiUpper(str) {
@@ -496,7 +496,6 @@ export class NestingViewport3D {
     c.width = 768;
     c.height = 220;
     const ctx = c.getContext('2d');
-    const fontFamily = getSavedAppFontFamily();
     ctx.clearRect(0, 0, c.width, c.height);
 
     const midY = 110;
@@ -513,7 +512,7 @@ export class NestingViewport3D {
     ctx.lineJoin = 'miter';
     ctx.lineCap = 'round';
 
-    // 1. Hình thoi trái ◇ ID
+    // 1. Hình thoi trái ◇ ID (font nét đơn kỹ thuật giống SHEET-02)
     ctx.beginPath();
     ctx.moveTo(diaCx, midY - diaR);
     ctx.lineTo(diaCx + diaR, midY);
@@ -523,10 +522,12 @@ export class NestingViewport3D {
     ctx.stroke();
 
     const idTxt = String(panel.panelId != null ? panel.panelId : '?');
-    ctx.font = `700 ${idTxt.length >= 3 ? 34 : 44}px ${fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(idTxt, diaCx, midY + 2, diaR * 1.45);
+    drawVectorStrokeText(ctx, idTxt, diaCx, midY, idTxt.length >= 3 ? 28 : 36, {
+      maxW: diaR * 1.25,
+      minH: 18,
+      baseline: 'middle',
+      lineWidth: 4.2,
+    });
 
     // 2. Trục ngang + Mũi tên rỗng ▷
     ctx.beginPath();
@@ -541,33 +542,23 @@ export class NestingViewport3D {
     ctx.closePath();
     ctx.stroke();
 
-    const drawFitted = (rawText, y, baseline, maxPx, minPx, weight) => {
-      const text = String(rawText || '').trim();
-      if (!text) return;
-      const safeW = (arrowBaseX - lineStartX) - 44;
-      const midX = (lineStartX + arrowBaseX) * 0.5;
-      let px = maxPx;
-      ctx.font = `${weight} ${px}px ${fontFamily}`;
-      while (px > minPx && ctx.measureText(text).width > safeW) {
-        px -= 2;
-        ctx.font = `${weight} ${px}px ${fontFamily}`;
-      }
-      let finalStr = text;
-      if (ctx.measureText(finalStr).width > safeW) {
-        while (finalStr.length > 3 && ctx.measureText(`${finalStr}…`).width > safeW) {
-          finalStr = finalStr.slice(0, -1);
-        }
-        finalStr = `${finalStr}…`;
-      }
-      ctx.textAlign = 'center';
-      ctx.textBaseline = baseline;
-      ctx.fillText(finalStr, midX, y, safeW);
-    };
+    const safeW = (arrowBaseX - lineStartX) - 44;
+    const midX = (lineStartX + arrowBaseX) * 0.5;
 
-    drawFitted(panel.name || 'Tam_Van', midY - 18, 'bottom', 40, 22, 600);
+    drawVectorStrokeText(ctx, panel.name || 'Tam_Van', midX, midY - 22, 34, {
+      maxW: safeW,
+      minH: 16,
+      baseline: 'bottom',
+      lineWidth: 3.6,
+    });
     const subStr = panel.groupName || panel.materialName || '';
     if (subStr) {
-      drawFitted(subStr, midY + 20, 'top', 28, 18, 500);
+      drawVectorStrokeText(ctx, subStr, midX, midY + 24, 24, {
+        maxW: safeW,
+        minH: 14,
+        baseline: 'top',
+        lineWidth: 2.8,
+      });
     }
 
     const tex = new THREE.CanvasTexture(c);
