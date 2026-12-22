@@ -33,8 +33,6 @@ function isDrawerPanel(solid) {
 
 function isDoorPanel(solid) {
   if (solid.kind === 'door') return true;
-  const tag = String(solid.tag || '').toUpperCase();
-  if (tag.includes('_CANH')) return true;
   const nm = String(solid.name || '').toLowerCase();
   return nm.includes('canh');
 }
@@ -692,9 +690,15 @@ export class SanXuatCncEngine {
     }
 
     const allBoards = getAllVisibleBoards(this.app);
-    const joints = this._findButtJoints(selBoards, allBoards);
+    // Khi người dùng chủ động chọn ít tấm (<= 8 tấm), không tự lọc bỏ theo tên (rải hết khớp chạm hợp lệ)
+    const isTargetedSel = selBoards.length <= 8;
+    const joints = this._findButtJoints(
+      selBoards,
+      allBoards,
+      isTargetedSel ? { skipDoors: false, skipDrawers: false, plinthBottomOnly: false } : {}
+    );
     if (joints.length === 0) {
-      this.app.setStatus('Không tìm thấy khớp vuông góc hợp lệ nào trong vùng đã chọn (đã bỏ qua ngăn kéo, cánh & khớp ngang chân đế).');
+      this.app.setStatus('Không tìm thấy khớp vuông góc hợp lệ nào trong vùng đã chọn.');
       return 0;
     }
 
