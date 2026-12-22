@@ -13,13 +13,14 @@ module MiniCadImporter
                     lbl['axisU'].is_a?(Array) && lbl['axisV'].is_a?(Array)
 
       tag = GeometryBuilder.ensure_tag(model, TAG_NAME)
-      n_v = GeometryBuilder.vec_unit(lbl['faceNormal'], [0, 0, 1])
-      u_v = GeometryBuilder.vec_unit(lbl['axisU'], [1, 0, 0])
-      v_v = GeometryBuilder.vec_unit(lbl['axisV'], [0, 1, 0])
+      inv_panel = panel_group.transformation.inverse
+      n_v = (inv_panel * GeometryBuilder.vec_unit(lbl['faceNormal'], [0, 0, 1])).normalize
+      u_v = (inv_panel * GeometryBuilder.vec_unit(lbl['axisU'], [1, 0, 0])).normalize
+      v_v = (inv_panel * GeometryBuilder.vec_unit(lbl['axisV'], [0, 1, 0])).normalize
       # Đảm bảo hệ trục tay phải (u x v cùng chiều n)
       v_v = n_v.cross(u_v).normalize if u_v.cross(v_v).dot(n_v) < 0
 
-      origin = GeometryBuilder.pt_mm(lbl['facePoint']).offset(n_v, GeometryBuilder.mm(0.25))
+      origin = (inv_panel * GeometryBuilder.pt_mm(lbl['facePoint'])).offset(n_v, GeometryBuilder.mm(0.25))
       span_u = [lbl['spanU'].to_f, 60.0].max
       span_v = [lbl['spanV'].to_f, 40.0].max
 
