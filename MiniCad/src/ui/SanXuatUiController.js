@@ -553,9 +553,6 @@ export class SanXuatUiController {
         <div class="sx-row"><span>Cách hai đầu (mm)</span><input id="sx-cam-m" type="number" class="sx-inp" value="${cfg.camMarginMm}" step="5" /></div>
         <div class="sx-row"><span>Bước tối đa (mm)</span><input id="sx-cam-sp" type="number" class="sx-inp" value="${cfg.camMaxSpacingMm}" step="10" /></div>
         <div class="sx-row"><span>Né góc nhìn Camera</span><input id="sx-cam-cam" type="checkbox" ${cfg.camHideFromCamera ? 'checked' : ''} /></div>
-        <div class="sx-row"><span>Chân chỉ bắt vào Đáy</span><input id="sx-cam-plinth" type="checkbox" ${cfg.camPlinthBottomOnly ? 'checked' : ''} /></div>
-        <div class="sx-row"><span>Bỏ qua ngăn kéo</span><input id="sx-cam-drw" type="checkbox" ${cfg.camSkipDrawers ? 'checked' : ''} /></div>
-        <div class="sx-row"><span>Bỏ qua ván cánh</span><input id="sx-cam-door" type="checkbox" ${cfg.camSkipDoors ? 'checked' : ''} /></div>
         <div class="sx-actions">
           <button id="sx-act-cam-run" class="sx-btn primary">Rải Cam &amp; Chốt vùng chọn</button>
           <button id="sx-act-cam-flip" class="sx-btn">Đảo mặt Cam vùng chọn</button>
@@ -569,9 +566,6 @@ export class SanXuatUiController {
         cfg.camMarginMm = Number(this.panelBodyEl.querySelector('#sx-cam-m').value) || 50;
         cfg.camMaxSpacingMm = Number(this.panelBodyEl.querySelector('#sx-cam-sp').value) || 320;
         cfg.camHideFromCamera = this.panelBodyEl.querySelector('#sx-cam-cam').checked;
-        cfg.camPlinthBottomOnly = this.panelBodyEl.querySelector('#sx-cam-plinth').checked;
-        cfg.camSkipDrawers = this.panelBodyEl.querySelector('#sx-cam-drw').checked;
-        cfg.camSkipDoors = this.panelBodyEl.querySelector('#sx-cam-door').checked;
       };
       this.panelBodyEl.querySelectorAll('input').forEach((inp) => {
         inp.addEventListener('input', syncCam);

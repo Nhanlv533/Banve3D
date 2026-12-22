@@ -36,7 +36,7 @@ function isDoorPanel(solid) {
   const tag = String(solid.tag || '').toUpperCase();
   if (tag.includes('_CANH')) return true;
   const nm = String(solid.name || '').toLowerCase();
-  return nm.includes('canh') || nm.includes('phao');
+  return nm.includes('canh');
 }
 
 function isPlinthPanel(solid) {
@@ -605,7 +605,7 @@ export class SanXuatCncEngine {
 
           const ovLen = rangeOverlap(pa.min[ed.lenAxis], pa.max[ed.lenAxis], pb.min[ed.lenAxis], pb.max[ed.lenAxis]);
           const ovThk = rangeOverlap(pa.min[pa.thkAxisIdx], pa.max[pa.thkAxisIdx], pb.min[pa.thkAxisIdx], pb.max[pa.thkAxisIdx]);
-          if (!ovLen || !ovThk || ovLen[2] < 50.0 || ovThk[2] < pa.thkMm * 0.6) continue;
+          if (!ovLen || !ovThk || ovLen[2] < 25.0 || ovThk[2] < pa.thkMm * 0.6) continue;
 
           const key = `${pa.solid.id}_${pb.solid.id}_${ed.axis}_${ed.sign}_${Math.round(ovLen[0])}`;
           if (seen.has(key)) continue;
