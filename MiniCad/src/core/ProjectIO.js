@@ -126,8 +126,89 @@ export class ProjectIO {
     return 'none';
   }
 
+  _expandBendGroovesForSketchUp(payload, hairlineMm = 0.2) {
+    if (!payload || !Array.isArray(payload.solids)) return payload;
+    const cross = (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ];
+    const norm = (v) => {
+      const l = Math.hypot(v[0], v[1], v[2]);
+      return l > 1e-6 ? [v[0] / l, v[1] / l, v[2] / l] : null;
+    };
+
+    const nextSolids = payload.solids.map((solid) => {
+      const attrs = solid && solid.attributes;
+      if (!attrs || !Array.isArray(attrs.cncGrooves) || attrs.cncGrooves.length === 0) return solid;
+
+      let changed = false;
+      const expanded = [];
+      for (const g of attrs.cncGrooves) {
+        if (g && g.isPolyline && Array.isArray(g.points3D) && g.points3D.length >= 2) {
+          changed = true;
+          const nVec = Array.isArray(g.normal) && g.normal.length === 3 ? norm(g.normal) || [0, 1, 0] : [0, 1, 0];
+          const fallbackV = Array.isArray(g.vAxis) && g.vAxis.length === 3 ? g.vAxis : [0, 0, 1];
+          for (let i = 0; i < g.points3D.length - 1; i++) {
+            const a = g.points3D[i];
+            const b = g.points3D[i + 1];
+            const dx = b[0] - a[0];
+            const dy = b[1] - a[1];
+            const dz = b[2] - a[2];
+            const segLen = Math.hypot(dx, dy, dz);
+            if (segLen < 0.05) continue;
+            const uAxis = [dx / segLen, dy / segLen, dz / segLen];
+            const vAxis = norm(cross(nVec, uAxis)) || fallbackV;
+            expanded.push({
+              layer: g.layer || 'ABF_XE_RANH',
+              instance: g.instance || g.layer || 'ABF_XE_RANH',
+              displayName: `${g.displayName || 'Xe_Ranh'}_${i + 1}`,
+              center: [
+                Number(((a[0] + b[0]) * 0.5).toFixed(3)),
+                Number(((a[1] + b[1]) * 0.5).toFixed(3)),
+                Number(((a[2] + b[2]) * 0.5).toFixed(3)),
+              ],
+              normal: nVec,
+              uAxis: uAxis.map((c) => Number(c.toFixed(6))),
+              vAxis: vAxis.map((c) => Number(c.toFixed(6))),
+              lenMm: Number(segLen.toFixed(3)),
+              widthMm: hairlineMm,
+              overhangMm: g.overhangMm,
+              fromPolyline: true,
+            });
+          }
+        } else if (g && g.isCenterline) {
+          changed = true;
+          expanded.push({
+            ...g,
+            widthMm: hairlineMm,
+          });
+        } else {
+          expanded.push(g);
+        }
+      }
+
+      if (!changed) return solid;
+      return {
+        ...solid,
+        attributes: {
+          ...attrs,
+          cncGrooves: expanded,
+        },
+      };
+    });
+
+    return {
+      ...payload,
+      solids: nextSolids,
+    };
+  }
+
   exportProjectJSON(filename = 'sketchup_mini_model.skmini.json') {
-    const json = JSON.stringify(this.buildProjectPayload(), null, 2);
+    const rawPayload = this.buildProjectPayload();
+    const isSkmini = String(filename || '').toLowerCase().endsWith('.skmini.json');
+    const finalPayload = isSkmini ? this._expandBendGroovesForSketchUp(rawPayload, 0.2) : rawPayload;
+    const json = JSON.stringify(finalPayload, null, 2);
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     this._downloadBlob(blob, filename);
     this.app.setStatus(`✔ Đã lưu file dự án "${filename}" (${this.app.model.solids.size} đối tượng).`);
