@@ -429,6 +429,274 @@ export function offsetPolygonOutwardCW(rawPts, offsetDist) {
   return [...cw.slice(startIdx), ...cw.slice(0, startIdx)];
 }
 
+/**
+ * Sinh tập điểm ứng viên xuống dao trên biên dạng cắt kín đã offset (ưu tiên nằm trên cạnh thẳng cách góc >= cornerMarginMm).
+ */
+export function buildContourEntryCandidates(pts, cornerMarginMm = 20) {
+  const n = Array.isArray(pts) ? pts.length : 0;
+  if (n < 3) return [];
+  const margin = Math.max(0, Number(cornerMarginMm) || 0);
+  const cands = [];
+
+  for (let ei = 0; ei < n; ei++) {
+    const a = pts[ei];
+    const b = pts[(ei + 1) % n];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-3) continue;
+
+    if (len >= margin * 2 && margin > 0) {
+      const tMin = margin / len;
+      const tMax = 1 - tMin;
+      const usableLen = len - margin * 2;
+      const steps = Math.max(2, Math.min(8, Math.ceil(usableLen / 60)));
+      for (let s = 0; s <= steps; s++) {
+        const t = tMin + ((tMax - tMin) * s) / steps;
+        cands.push({
+          edgeIdx: ei,
+          t,
+          tMin,
+          tMax,
+          ax: a[0],
+          ay: a[1],
+          bx: b[0],
+          by: b[1],
+          x: a[0] + dx * t,
+          y: a[1] + dy * t,
+        });
+      }
+    } else if (len >= 10) {
+      const t = 0.5;
+      cands.push({
+        edgeIdx: ei,
+        t,
+        tMin: t,
+        tMax: t,
+        ax: a[0],
+        ay: a[1],
+        bx: b[0],
+        by: b[1],
+        x: a[0] + dx * t,
+        y: a[1] + dy * t,
+      });
+    }
+  }
+
+  if (cands.length === 0) {
+    for (let i = 0; i < n; i++) {
+      cands.push({
+        edgeIdx: i,
+        t: 0,
+        tMin: 0,
+        tMax: 0,
+        ax: pts[i][0],
+        ay: pts[i][1],
+        bx: pts[i][0],
+        by: pts[i][1],
+        x: pts[i][0],
+        y: pts[i][1],
+      });
+    }
+  }
+  return cands;
+}
+
+/**
+ * Tối ưu toàn cục điểm xuống dao cho chuỗi biên dạng cắt theo đúng thứ tự cắt cố định (DP + tinh chỉnh liên tục):
+ * Tối thiểu hóa tổng quãng đường chạy không G0: dist(startXY, e_0) + sum(dist(e_k, e_{k+1})).
+ */
+export function optimizeCuttingEntryPoints(contours, startXY = [0, 0], cornerMarginMm = 20) {
+  const m = Array.isArray(contours) ? contours.length : 0;
+  if (m === 0) return [];
+
+  const candLists = contours.map((pts) => buildContourEntryCandidates(pts, cornerMarginMm));
+  const dp = new Array(m);
+  const parent = new Array(m);
+
+  // Bước 1: Quy hoạch động toàn cục (DP) chọn cạnh & điểm khởi đầu tốt nhất trên toàn tờ ván
+  const c0 = candLists[0];
+  dp[0] = new Float64Array(c0.length);
+  parent[0] = new Int32Array(c0.length);
+  for (let j = 0; j < c0.length; j++) {
+    dp[0][j] = Math.hypot(c0[j].x - startXY[0], c0[j].y - startXY[1]);
+    parent[0][j] = -1;
+  }
+
+  for (let k = 1; k < m; k++) {
+    const prevC = candLists[k - 1];
+    const currC = candLists[k];
+    const prevDp = dp[k - 1];
+    const currDp = new Float64Array(currC.length);
+    const currPar = new Int32Array(currC.length);
+    for (let j = 0; j < currC.length; j++) {
+      const cx = currC[j].x;
+      const cy = currC[j].y;
+      let bestCost = Infinity;
+      let bestP = 0;
+      for (let p = 0; p < prevC.length; p++) {
+        const cost = prevDp[p] + Math.hypot(cx - prevC[p].x, cy - prevC[p].y);
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestP = p;
+        }
+      }
+      currDp[j] = bestCost;
+      currPar[j] = bestP;
+    }
+    dp[k] = currDp;
+    parent[k] = currPar;
+  }
+
+  let bestLast = 0;
+  let bestTotal = Infinity;
+  const lastDp = dp[m - 1];
+  for (let j = 0; j < lastDp.length; j++) {
+    if (lastDp[j] < bestTotal) {
+      bestTotal = lastDp[j];
+      bestLast = j;
+    }
+  }
+
+  const chosen = new Array(m);
+  let idx = bestLast;
+  for (let k = m - 1; k >= 0; k--) {
+    chosen[k] = { ...candLists[k][idx] };
+    idx = parent[k][idx];
+  }
+
+  // Bước 2: Tinh chỉnh liên tục dọc trên từng cạnh an toàn [tMin, tMax] (tìm cực tiểu lồi bằng golden-section search)
+  const phi = (Math.sqrt(5) - 1) * 0.5;
+  for (let iter = 0; iter < 4; iter++) {
+    for (let k = 0; k < m; k++) {
+      const c = chosen[k];
+      if (!(c.tMax > c.tMin + 1e-6)) continue;
+      const prevPt = k === 0 ? startXY : [chosen[k - 1].x, chosen[k - 1].y];
+      const nextPt = k < m - 1 ? [chosen[k + 1].x, chosen[k + 1].y] : null;
+      const dx = c.bx - c.ax;
+      const dy = c.by - c.ay;
+      const evalCost = (t) => {
+        const px = c.ax + dx * t;
+        const py = c.ay + dy * t;
+        let d = Math.hypot(px - prevPt[0], py - prevPt[1]);
+        if (nextPt) d += Math.hypot(px - nextPt[0], py - nextPt[1]);
+        return d;
+      };
+
+      let lo = c.tMin;
+      let hi = c.tMax;
+      let x1 = hi - phi * (hi - lo);
+      let x2 = lo + phi * (hi - lo);
+      let f1 = evalCost(x1);
+      let f2 = evalCost(x2);
+      for (let step = 0; step < 18; step++) {
+        if (f1 < f2) {
+          hi = x2;
+          x2 = x1;
+          f2 = f1;
+          x1 = hi - phi * (hi - lo);
+          f1 = evalCost(x1);
+        } else {
+          lo = x1;
+          x1 = x2;
+          f1 = f2;
+          x2 = lo + phi * (hi - lo);
+          f2 = evalCost(x2);
+        }
+      }
+      const tOpt = (lo + hi) * 0.5;
+      c.t = tOpt;
+      c.x = c.ax + dx * tOpt;
+      c.y = c.ay + dy * tOpt;
+    }
+  }
+
+  return chosen;
+}
+
+/**
+ * Xoay lại vòng cắt kín bắt đầu đúng tại điểm xuống dao `entry` (kể cả khi nằm giữa cạnh thẳng).
+ */
+export function rotateContourToEntry(pts, entry) {
+  const n = pts.length;
+  if (!entry || n < 3) return pts;
+  const ei = entry.edgeIdx;
+  const raw = [];
+  if (entry.t <= 1e-5) {
+    for (let i = 0; i < n; i++) raw.push(pts[(ei + i) % n]);
+  } else if (entry.t >= 1 - 1e-5) {
+    for (let i = 0; i < n; i++) raw.push(pts[(ei + 1 + i) % n]);
+  } else {
+    raw.push([entry.x, entry.y]);
+    for (let i = 1; i <= n; i++) raw.push(pts[(ei + i) % n]);
+  }
+
+  const out = [];
+  for (const p of raw) {
+    if (out.length === 0 || Math.hypot(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) > 1e-3) {
+      out.push(p);
+    }
+  }
+  while (out.length > 2 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) <= 1e-3) {
+    out.pop();
+  }
+  return out;
+}
+
+/**
+ * Phát lệnh G1 chạy trọn 1 vòng cắt kín bắt đầu/kết thúc tại loopPts[0],
+ * có hỗ trợ giảm tốc mượt đúng `slowDist` mm cuối (tự nối mượt qua góc khi điểm xuống dao nằm trên cạnh).
+ */
+function emitClosedContourPass(writer, loopPts, feed, slowFeed, slowDist) {
+  const m = loopPts.length;
+  if (m < 2) return;
+  const useSlow = slowDist > 1 && slowFeed > 0 && slowFeed < feed;
+  if (!useSlow) {
+    for (let i = 1; i <= m; i++) {
+      const p = loopPts[i % m];
+      writer.feedXY(p[0], p[1], feed);
+    }
+    return;
+  }
+
+  let totalLen = 0;
+  const segLens = new Float64Array(m);
+  for (let i = 0; i < m; i++) {
+    const a = loopPts[i];
+    const b = loopPts[(i + 1) % m];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    segLens[i] = l;
+    totalLen += l;
+  }
+
+  if (slowDist >= totalLen - 5) {
+    for (let i = 1; i <= m; i++) {
+      const p = loopPts[i % m];
+      writer.feedXY(p[0], p[1], slowFeed);
+    }
+    return;
+  }
+
+  const fullLimit = totalLen - slowDist;
+  let acc = 0;
+  for (let i = 0; i < m; i++) {
+    const a = loopPts[i];
+    const b = loopPts[(i + 1) % m];
+    const l = segLens[i];
+    if (l < 1e-4) continue;
+    if (acc + l <= fullLimit + 1e-3) {
+      writer.feedXY(b[0], b[1], feed);
+    } else if (acc < fullLimit - 1e-3) {
+      const ratio = (fullLimit - acc) / l;
+      writer.feedXY(a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio, feed);
+      writer.feedXY(b[0], b[1], slowFeed);
+    } else {
+      writer.feedXY(b[0], b[1], slowFeed);
+    }
+    acc += l;
+  }
+}
+
 class ModalGcodeWriter {
   constructor(safeZ) {
     this.safeZStr = fmtSafeZ(safeZ);
@@ -1141,7 +1409,7 @@ export function buildSheetNCWithMeta(sheet, postInput = null, settingsInput = {}
       }
     }
 
-    // e. Cắt đứt biên dạng chi tiết (theo đúng thứ tự cắt: sắp tay ưu tiên -> nhỏ trước lớn sau + giảm tốc 100mm cuối + hướng CW/CCW + độ sâu Z+/Z-)
+    // e. Cắt đứt biên dạng chi tiết (giữ nguyên 100% thứ tự cắt tấm + tối ưu toàn cục DP điểm xuống dao cách góc >= 20mm + giảm tốc 100mm cuối mượt qua góc)
     if (bk.profiles.length > 0) {
       bk.profiles.sort((a, b) => (a.cutOrder - b.cutOrder) || (a.area - b.area));
       const passes = Math.max(1, Math.min(5, parseInt(bk.rule.passes, 10) || parseInt(cfg.cutPasses, 10) || 1));
@@ -1150,34 +1418,42 @@ export function buildSheetNCWithMeta(sheet, postInput = null, settingsInput = {}
       const slowDist = Math.max(0, Number(cfg.slowdownLastMm) || 100.0);
       const cutDir = normalizeCutDirection(bk.rule.strategy || 'outside', bk.rule.cutDir);
 
+      // Chuẩn bị biên dạng đã offset theo đúng chiều cắt (CW / CCW) giữ nguyên thứ tự tấm
+      const preparedParts = [];
       for (const part of bk.profiles) {
         const cwPts = offsetPolygonOutwardCW(part.poly, tRad);
         if (cwPts.length < 3) continue;
-        const pathPts = cutDir === 'ccw' ? [cwPts[0], ...cwPts.slice(1).reverse()] : cwPts;
-        const useEndSlowdown = part.area < 550000 && slowDist > 5 && tool.slowFeed < tool.feed;
+        const basePts = cutDir === 'ccw' ? [cwPts[0], ...cwPts.slice(1).reverse()] : cwPts;
+        preparedParts.push({ part, basePts });
+      }
 
+      // Xuất phát từ tọa độ thật của mũi dao ngay trước khi cắt (nếu chạy nối tiếp cùng dao) hoặc gốc (0, 0)
+      const startXY = (writer.cx != null && writer.cy != null) ? [writer.cx, writer.cy] : [0, 0];
+      const optimalEntries = optimizeCuttingEntryPoints(
+        preparedParts.map((item) => item.basePts),
+        startXY,
+        20
+      );
+
+      for (let pi = 0; pi < preparedParts.length; pi++) {
+        const { part, basePts } = preparedParts[pi];
+        const pathPts = rotateContourToEntry(basePts, optimalEntries[pi]);
+        if (pathPts.length < 3) continue;
+        const useEndSlowdown = part.area < 550000 && slowDist > 5 && tool.slowFeed < tool.feed;
+        const startPt = pathPts[0];
+
+        writer.rapidXY(startPt[0], startPt[1]);
         for (let pIdx = 1; pIdx <= passes; pIdx++) {
           const passDepth = (totalCutDepth * pIdx) / passes;
           const passZ = cfg.zZeroMode === 'top' ? -passDepth : (thkMm - passDepth);
-          const startPt = pathPts[0];
-          writer.rapidXY(startPt[0], startPt[1]);
           writer.plungeZ(passZ, tool.plunge);
-
-          for (let i = 1; i < pathPts.length; i++) {
-            writer.feedXY(pathPts[i][0], pathPts[i][1], tool.feed);
-          }
-
-          const lastCorner = pathPts[pathPts.length - 1];
-          const dx = startPt[0] - lastCorner[0];
-          const dy = startPt[1] - lastCorner[1];
-          const lastEdgeLen = Math.hypot(dx, dy);
-          if (pIdx === passes && useEndSlowdown && lastEdgeLen > slowDist + 20) {
-            const ratio = (lastEdgeLen - slowDist) / lastEdgeLen;
-            writer.feedXY(lastCorner[0] + dx * ratio, lastCorner[1] + dy * ratio, tool.feed);
-            writer.feedXY(startPt[0], startPt[1], tool.slowFeed);
-          } else {
-            writer.feedXY(startPt[0], startPt[1], (pIdx === passes && useEndSlowdown) ? tool.slowFeed : tool.feed);
-          }
+          emitClosedContourPass(
+            writer,
+            pathPts,
+            tool.feed,
+            tool.slowFeed,
+            (pIdx === passes && useEndSlowdown) ? slowDist : 0
+          );
         }
         writer.retractSafeZ();
       }
