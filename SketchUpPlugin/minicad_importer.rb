@@ -12,7 +12,7 @@ require 'extensions.rb'
 module MiniCadImporter
   PLUGIN_ID      = 'minicad_importer'
   PLUGIN_NAME    = 'MiniCAD Importer'
-  PLUGIN_VERSION = '1.0.1'
+  PLUGIN_VERSION = '1.0.2'
   PLUGIN_DIR     = File.join(__dir__, PLUGIN_ID)
 
   unless file_loaded?(__FILE__)

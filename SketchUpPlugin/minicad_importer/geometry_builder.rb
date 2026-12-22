@@ -148,9 +148,9 @@ module MiniCadImporter
 
       geom_type = solid_data['geomType'].to_s
       if geom_type == 'mesh' && solid_data['meshData'].is_a?(Hash)
-        build_mesh_geometry(grp.entities, solid_data['meshData'])
+        build_mesh_geometry(grp, solid_data['meshData'])
       else
-        build_extrude_geometry(grp.entities, solid_data)
+        build_extrude_geometry(grp, solid_data)
       end
 
       grp.hidden = true if solid_data['visible'] == false
@@ -158,7 +158,7 @@ module MiniCadImporter
       grp
     end
 
-    def build_extrude_geometry(entities, solid_data)
+    def build_extrude_geometry(grp, solid_data)
       origin  = solid_data['origin']
       axis_u  = solid_data['axisU']
       axis_v  = solid_data['axisV']
@@ -169,47 +169,90 @@ module MiniCadImporter
       return false unless origin.is_a?(Array) && profile.is_a?(Array) && profile.length >= 3
 
       o_pt = pt_mm(origin)
-      u_v  = vec_unit(axis_u || [1, 0, 0], [1, 0, 0])
-      v_v  = vec_unit(axis_v || [0, 1, 0], [0, 1, 0])
+      ex   = vec_unit(axis_u || [1, 0, 0], [1, 0, 0])
+      ey   = vec_unit(axis_v || [0, 1, 0], [0, 1, 0])
       n_v  = vec_unit(axis_n || [0, 0, 1], [0, 0, 1])
 
-      pts = []
+      # Hệ trục tay phải chuẩn (det = +1) để SketchUp & ABF không bao giờ bị lật / lệch tọa độ
+      ez = ex.cross(ey)
+      if ez.length < 1e-6
+        ref = ex.z.abs < 0.9 ? Geom::Vector3d.new(0, 0, 1) : Geom::Vector3d.new(1, 0, 0)
+        ey = ref.cross(ex).normalize
+        ez = ex.cross(ey).normalize
+      else
+        ez = ez.normalize
+        ey = ez.cross(ex).normalize
+      end
+
+      # Đưa profile về góc cục bộ [min_u, min_v] = [0, 0] để gốc Group trùng góc tấm ván
+      raw_2d = []
       profile.each do |p2|
         next unless p2.is_a?(Array) && p2.length >= 2
 
-        pt = o_pt.offset(u_v, mm(p2[0])).offset(v_v, mm(p2[1]))
+        raw_2d << [p2[0].to_f, p2[1].to_f]
+      end
+      return false if raw_2d.length < 3
+
+      min_u = raw_2d.map { |p| p[0] }.min
+      min_v = raw_2d.map { |p| p[1] }.min
+
+      # Nếu chiều đùn ngược chiều ez, dịch gốc theo n_v * depth rồi đùn dương along +ez
+      t_origin = o_pt.offset(ex, mm(min_u)).offset(ey, mm(min_v))
+      extrude_len = depth.abs
+      if extrude_len > 0.01 && ez.dot(n_v) < 0
+        t_origin = t_origin.offset(n_v, mm(depth))
+      elsif depth < -0.01 && ez.dot(n_v) >= 0
+        t_origin = t_origin.offset(ez, mm(depth))
+      end
+
+      pts = []
+      raw_2d.each do |u_mm, v_mm|
+        pt = Geom::Point3d.new(mm(u_mm - min_u), mm(v_mm - min_v), 0.0)
         pts << pt unless !pts.empty? && pts.last.distance(pt) < 1e-4
       end
       pts.pop if pts.length >= 2 && pts.first.distance(pts.last) < 1e-4
       return false if pts.length < 3
 
+      entities = grp.entities
       face = entities.add_face(pts)
       return false unless face && face.valid?
 
-      if depth.abs > 0.01
-        # Đảm bảo mặt đẩy theo đúng chiều +axisN và mặt trắng hướng ra ngoài
-        face.reverse! if face.normal.dot(n_v) < 0
-        face.pushpull(mm(depth))
+      if extrude_len > 0.01
+        face.reverse! if face.normal.z < 0
+        face.pushpull(mm(extrude_len))
       end
 
+      grp.transform!(Geom::Transformation.axes(t_origin, ex, ey, ez))
       true
     rescue StandardError => e
       warn("[MiniCAD Importer] Extrude error (#{solid_data['name']}): #{e.message}")
       false
     end
 
-    def build_mesh_geometry(entities, mesh_data)
+    def build_mesh_geometry(grp, mesh_data)
       positions = mesh_data['positions']
       indices   = mesh_data['indices']
       return false unless positions.is_a?(Array) && positions.length >= 9
 
-      pm = Geom::PolygonMesh.new
       v_count = positions.length / 3
+      min_x = Float::INFINITY
+      min_y = Float::INFINITY
+      min_z = Float::INFINITY
+      v_count.times do |i|
+        x = positions[i * 3].to_f
+        y = positions[i * 3 + 1].to_f
+        z = positions[i * 3 + 2].to_f
+        min_x = x if x < min_x
+        min_y = y if y < min_y
+        min_z = z if z < min_z
+      end
+
+      pm = Geom::PolygonMesh.new
       v_count.times do |i|
         pm.add_point(Geom::Point3d.new(
-          mm(positions[i * 3]),
-          mm(positions[i * 3 + 1]),
-          mm(positions[i * 3 + 2])
+          mm(positions[i * 3].to_f - min_x),
+          mm(positions[i * 3 + 1].to_f - min_y),
+          mm(positions[i * 3 + 2].to_f - min_z)
         ))
       end
 
@@ -230,9 +273,10 @@ module MiniCadImporter
         end
       end
 
-      # smooth_flags = 0 (Geom::PolygonMesh::NO_SMOOTH_OR_HIDE), sau đó làm mềm nhẹ các cạnh đồng phẳng
+      entities = grp.entities
       entities.fill_from_mesh(pm, true, 0)
       soften_coplanar_edges(entities)
+      grp.transform!(Geom::Transformation.translation(Geom::Vector3d.new(mm(min_x), mm(min_y), mm(min_z))))
       true
     rescue StandardError => e
       warn("[MiniCAD Importer] Mesh error: #{e.message}")
