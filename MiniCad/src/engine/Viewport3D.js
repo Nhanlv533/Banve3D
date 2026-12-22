@@ -3,6 +3,7 @@
 
 import * as THREE from '../../vendor/three.module.min.js';
 import { AXIS_COLORS, MATERIALS } from '../core/Constants.js';
+import { drawVectorStrokeText } from '../core/ProductionExporters.js';
 import { getSavedAppFontFamily } from '../core/SettingsManager.js';
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -1300,9 +1301,8 @@ export class Viewport3D {
     c.width = 768;
     c.height = 220;
     const ctx = c.getContext('2d');
-    const fontFamily = getSavedAppFontFamily();
 
-    // Nền trong suốt hoàn toàn — kiểu tem nhãn ABF tối giản nét đen sắc nét, cân đối tuyệt đối
+    // Nền trong suốt hoàn toàn — kiểu tem nhãn ABF tối giản nét đen kỹ thuật giống SHEET-02
     ctx.clearRect(0, 0, c.width, c.height);
 
     const cy = 110;
@@ -1329,11 +1329,12 @@ export class Viewport3D {
     ctx.stroke();
 
     const idTxt = `${solid.panelId != null ? solid.panelId : '?'}`;
-    const idPx = idTxt.length >= 3 ? 34 : 44;
-    ctx.font = `700 ${idPx}px ${fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(idTxt, diaCx, cy + 2, diaR * 1.45);
+    drawVectorStrokeText(ctx, idTxt, diaCx, cy, idTxt.length >= 3 ? 28 : 36, {
+      maxW: diaR * 1.25,
+      minH: 18,
+      baseline: 'middle',
+      lineWidth: 4.2,
+    });
 
     // 2. Đường trục ngang chỉ chiều vân gỗ
     ctx.beginPath();
@@ -1349,34 +1350,18 @@ export class Viewport3D {
     ctx.closePath();
     ctx.stroke();
 
-    // Hàm tự động căn vừa chữ trong khoảng trống giữa hình thoi và đầu mũi tên (tuyệt đối không đè!)
-    const drawFittedText = (rawText, y, baseline, maxPx, minPx, weight) => {
-      const text = String(rawText || '').trim();
-      if (!text) return;
-      const safeW = (arrowBaseX - lineStartX) - 44;
-      const midX = (lineStartX + arrowBaseX) * 0.5;
-      let px = maxPx;
-      ctx.font = `${weight} ${px}px ${fontFamily}`;
-      while (px > minPx && ctx.measureText(text).width > safeW) {
-        px -= 2;
-        ctx.font = `${weight} ${px}px ${fontFamily}`;
-      }
-      let finalStr = text;
-      if (ctx.measureText(finalStr).width > safeW) {
-        while (finalStr.length > 3 && ctx.measureText(`${finalStr}…`).width > safeW) {
-          finalStr = finalStr.slice(0, -1);
-        }
-        finalStr = `${finalStr}…`;
-      }
-      ctx.textAlign = 'center';
-      ctx.textBaseline = baseline;
-      ctx.fillText(finalStr, midX, y, safeW);
-    };
+    const safeW = (arrowBaseX - lineStartX) - 44;
+    const midX = (lineStartX + arrowBaseX) * 0.5;
 
-    // 4. Tên tấm thoáng phía trên đường trục
-    drawFittedText(solid.name || 'Tam_Van', cy - 18, 'bottom', 40, 22, 600);
+    // 4. Tên tấm phía trên đường trục (font nét đơn kỹ thuật giống SHEET-02, không ảnh hưởng cài đặt chung)
+    drawVectorStrokeText(ctx, solid.name || 'Tam_Van', midX, cy - 22, 34, {
+      maxW: safeW,
+      minH: 16,
+      baseline: 'bottom',
+      lineWidth: 3.6,
+    });
 
-    // 5. Tên nhóm / Vật liệu thoáng phía dưới đường trục (bỏ chữ Untagged)
+    // 5. Tên nhóm / Vật liệu phía dưới đường trục (bỏ chữ Untagged)
     let subStr = (solid.tag && solid.tag !== 'Untagged') ? solid.tag : '';
     if (solid.groupId && this.model && this.model.groups && this.model.groups.has(solid.groupId)) {
       const grp = this.model.groups.get(solid.groupId);
@@ -1387,7 +1372,12 @@ export class Viewport3D {
       if (mi && mi.name) subStr = mi.name;
     }
     if (subStr) {
-      drawFittedText(subStr, cy + 20, 'top', 28, 18, 500);
+      drawVectorStrokeText(ctx, subStr, midX, cy + 24, 24, {
+        maxW: safeW,
+        minH: 14,
+        baseline: 'top',
+        lineWidth: 2.8,
+      });
     }
 
     const tex = new THREE.CanvasTexture(c);

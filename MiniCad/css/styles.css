@@ -3282,8 +3282,8 @@ select.sx-inp {
 }
 .ksu-lbl-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 8px;
 }
 .ksu-lbl-zoom-overlay {
   position: fixed;
@@ -3314,11 +3314,11 @@ select.sx-inp {
 }
 .ksu-lbl-tile {
   aspect-ratio: 60 / 40;
-  border-radius: 5px;
+  border-radius: 4px;
   overflow: hidden;
   cursor: pointer;
-  border: 2px solid #22c55e;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  border: 1.5px solid #22c55e;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   transition: transform 0.1s, opacity 0.12s, border-color 0.12s;
 }
 .ksu-lbl-tile:hover {
