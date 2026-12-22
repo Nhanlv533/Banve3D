@@ -1,6 +1,6 @@
 // sw.js — Service Worker nhẹ cho MiniCAD PWA
 // Chiến lược: Cache-First cho file nặng ít đổi (.wasm, three.module.min.js), Network-First cho HTML/JS/CSS để luôn nhận bản mới nhất từ GitHub Pages.
-const CACHE_NAME = 'minicad-pwa-v7';
+const CACHE_NAME = 'minicad-pwa-v8';
 const STATIC_HEAVY = [
   './vendor/three.module.min.js',
   './vendor/manifold/manifold.js',
