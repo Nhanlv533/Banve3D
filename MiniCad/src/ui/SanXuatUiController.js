@@ -596,12 +596,11 @@ export class SanXuatUiController {
     } else if (toolId === 'chancho') {
       this.panelTitleEl.textContent = 'Tool 4 — Mộng Chân Chó CNC (ABF)';
       this.panelBodyEl.innerHTML = `
-        <div class="sx-note">Quét chọn các tấm vuông góc để sinh Mộng âm ABF_CHAN_CHO (khử dao Ø5) + Auto khóa Chặn dán cạnh Đỏ.</div>
+        <div class="sx-note">Quét chọn các tấm vuông góc để sinh Mộng âm ABF_CHAN_CHO (khử dao Ø5, tự chặn dán cạnh Đỏ).</div>
         <div class="sx-row"><span>Số lượng mộng</span><input id="sx-cc-cnt" type="number" class="sx-inp" value="${cfg.ccCount}" min="1" max="8" /></div>
         <div class="sx-row"><span>Cách hai đầu (mm)</span><input id="sx-cc-m" type="number" class="sx-inp" value="${cfg.ccMarginMm}" step="5" /></div>
         <div class="sx-row"><span>Chiều dài mộng (mm)</span><input id="sx-cc-len" type="number" class="sx-inp" value="${cfg.ccLenMm}" step="2" /></div>
         <div class="sx-row"><span>Đường kính dao (mm)</span><input id="sx-cc-dia" type="number" class="sx-inp" value="${cfg.ccDogboneDiaMm}" step="1" /></div>
-        <div class="sx-row"><span>Auto Chặn dán cạnh (Đỏ)</span><input id="sx-cc-blk" type="checkbox" checked disabled title="Cạnh khoét Chân chó luôn tự động khóa Chặn Đỏ" /></div>
         <div class="sx-actions">
           <button id="sx-act-cc-run" class="sx-btn primary">Tạo Mộng Chân Chó vùng chọn</button>
           <button id="sx-act-cc-clr" class="sx-btn">Xóa Mộng Chân Chó</button>
@@ -628,10 +627,9 @@ export class SanXuatUiController {
     } else if (toolId === 'khau') {
       this.panelTitleEl.textContent = 'Tool 5 — Khấu Âm Dương CNC (3D Solid)';
       this.panelBodyEl.innerHTML = `
-        <div class="sx-note">Chọn 2 tấm cắt xuyên vuông góc nhau. Cắt trực tiếp khối Solid 3D bằng WASM kèm khử dao ăn sâu vào đáy (chuẩn ZSU, không lộ cạnh).</div>
+        <div class="sx-note">Chọn 2 tấm cắt xuyên vuông góc nhau để khấu Solid 3D kèm khử dao chuẩn ZSU.</div>
         <div class="sx-row"><span>Khử dao (ăn đáy ZSU)</span><input id="sx-kh-db" type="checkbox" ${cfg.khauDogbone ? 'checked' : ''} /></div>
         <div class="sx-row"><span>Đường kính dao (mm)</span><input id="sx-kh-dia" type="number" class="sx-inp" value="${cfg.khauToolDiaMm}" step="1" /></div>
-        <div class="sx-row"><span>Khấu sâu thêm (mm)</span><input id="sx-kh-dep" type="number" class="sx-inp" value="${cfg.khauExtraDepthMm}" step="0.1" /></div>
         <div class="sx-row"><span>Hở cạnh thêm (mm)</span><input id="sx-kh-gap" type="number" class="sx-inp" value="${cfg.khauExtraGapMm}" step="0.1" /></div>
         <div class="sx-actions">
           <button id="sx-act-kh-run" class="sx-btn primary">Thực hiện Khấu Âm Dương</button>
@@ -641,7 +639,6 @@ export class SanXuatUiController {
       const syncKhau = () => {
         cfg.khauDogbone = this.panelBodyEl.querySelector('#sx-kh-db').checked;
         cfg.khauToolDiaMm = Number(this.panelBodyEl.querySelector('#sx-kh-dia').value) || 5;
-        cfg.khauExtraDepthMm = Number(this.panelBodyEl.querySelector('#sx-kh-dep').value) || 0.1;
         cfg.khauExtraGapMm = Number(this.panelBodyEl.querySelector('#sx-kh-gap').value) || 0;
       };
       this.panelBodyEl.querySelector('#sx-act-kh-run').addEventListener('click', () => { syncKhau(); this.app.cnc.cutKhauAmDuongSelection(false); });
@@ -657,15 +654,14 @@ export class SanXuatUiController {
       this.panelTitleEl.textContent = 'Tool 7 — Khấu Ván (Auto Chặn Đỏ)';
       this.panelBodyEl.innerHTML = `
         <div class="sx-note">
-          <b>Bước 1:</b> Click chọn tấm <b>Dao khấu</b> (<span style="color:#eab308;font-weight:700;">Màu Vàng</span> — giữ <b>Ctrl</b> để chọn nhiều Dao).<br/>
-          <b>Bước 2:</b> Click lần lượt 1, 2 hoặc nhiều tấm <b>Bị khấu</b> (<span style="color:#a1a1aa;font-weight:700;">Màu Xám</span>) → Cắt sạch + <b>Tự động Chặn dán cạnh Đỏ</b>!
+          <b>Bước 1:</b> Click chọn tấm <b>Dao khấu</b> (<span style="color:#eab308;font-weight:700;">Vàng</span>, giữ <b>Ctrl</b> chọn nhiều).<br/>
+          <b>Bước 2:</b> Click tấm <b>Bị khấu</b> (<span style="color:#a1a1aa;font-weight:700;">Xám</span>) → Cắt sạch + tự Chặn dán cạnh Đỏ.
         </div>
         <div class="sx-zsu-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <span style="font-size:11.5px;">Dao khấu (Vàng):</span>
           <strong style="font-size:11.5px;color:${cutters.length ? '#eab308' : 'var(--muted)'};">${cutterLabel}</strong>
         </div>
         <div class="sx-row"><span>Độ hở khấu (mm)</span><input id="sx-tr-gap" type="number" class="sx-inp" value="${cfg.trimGapMm || 0}" min="0" max="50" step="0.1" /></div>
-        <div class="sx-row"><span>Auto Chặn dán cạnh (Đỏ)</span><input type="checkbox" checked disabled title="Mọi mặt vừa khấu tự động khóa Chặn dán cạnh Đỏ" /></div>
         <div class="sx-actions">
           <button id="sx-act-tr-all" class="sx-btn primary" ${cutters.length ? '' : 'disabled'}>⚡ Khấu tất cả tấm giao với Dao</button>
           <button id="sx-act-tr-reset" class="sx-btn" ${cutters.length ? '' : 'disabled'}>🔄 Đổi Dao khấu (Tab)</button>
@@ -690,18 +686,20 @@ export class SanXuatUiController {
       this.panelTitleEl.textContent = 'Tool 8 — Khử Dao CNC (ABF_KhuDao)';
       this.panelBodyEl.innerHTML = `
         <div class="sx-note">
-          Rê chuột vào góc vuông lõm liền khối → hiện <b>2 vòng tròn mũi khoan</b>. Click để đóng vòng tròn Tag <b>ABF_KhuDao</b> ưu tiên lên <b>mặt gắn Tem nhãn</b> + tự động <b>Chặn dán cạnh Đỏ</b>!
-        </div>
-        <div class="sx-zsu-card">
-          <div class="sx-row"><span>Chặn dán cạnh (Đỏ)</span><input id="sx-kd-blk" type="checkbox" class="sx-toggle" ${cfg.khuDaoBlockEdge !== false ? 'checked' : ''} /></div>
-          <div class="sx-row"><span>Khử xuyên nhiều tấm</span><input id="sx-kd-mul" type="checkbox" class="sx-toggle" ${cfg.khuDaoMultiPanel !== false ? 'checked' : ''} /></div>
+          Rê chuột vào góc vuông lõm → Click để đóng lỗ khử dao <b>ABF_KhuDao</b> (độ sâu cắt theo NC Studio).
         </div>
         <div class="sx-zsu-card">
           <div class="sx-row"><span>Đường kính dao (mm)</span><input id="sx-kd-dia" type="number" class="sx-inp" value="${cfg.khuDaoDiaMm || 5}" min="2" max="35" step="0.5" /></div>
-          <div class="sx-row"><span>Khấu sâu thêm (mm)</span><input id="sx-kd-dep" type="number" class="sx-inp" value="${cfg.khuDaoExtraDepthMm || 0}" min="-5" max="10" step="0.1" /></div>
-          <div class="sx-row"><span>Sai số góc (°)</span><input id="sx-kd-ang" type="number" class="sx-inp" value="${cfg.khuDaoAngleTolDeg || 15}" min="2" max="35" step="1" /></div>
-          <div class="sx-row"><span>Tag / Layer</span><input id="sx-kd-lay" type="text" class="sx-inp" style="width:115px;" value="${cfg.khuDaoLayer || 'ABF_KhuDao'}" /></div>
+          <div class="sx-row"><span>Chặn dán cạnh (Đỏ)</span><input id="sx-kd-blk" type="checkbox" class="sx-toggle" ${cfg.khuDaoBlockEdge !== false ? 'checked' : ''} /></div>
+          <div class="sx-row"><span>Khử xuyên nhiều tấm</span><input id="sx-kd-mul" type="checkbox" class="sx-toggle" ${cfg.khuDaoMultiPanel !== false ? 'checked' : ''} /></div>
         </div>
+        <details class="sx-adv">
+          <summary>Nâng cao</summary>
+          <div class="sx-adv-body">
+            <div class="sx-row"><span>Sai số góc (°)</span><input id="sx-kd-ang" type="number" class="sx-inp" value="${cfg.khuDaoAngleTolDeg || 15}" min="2" max="35" step="1" /></div>
+            <div class="sx-row"><span>Tag / Layer</span><input id="sx-kd-lay" type="text" class="sx-inp" style="width:115px;" value="${cfg.khuDaoLayer || 'ABF_KhuDao'}" /></div>
+          </div>
+        </details>
         <div class="sx-actions">
           <button id="sx-act-kd-auto" class="sx-btn primary">⚡ Khử dao tự động (Vùng chọn)</button>
           <button id="sx-act-kd-clr" class="sx-btn">🗑 Xóa ABF_KhuDao</button>
@@ -711,7 +709,6 @@ export class SanXuatUiController {
         cfg.khuDaoBlockEdge = this.panelBodyEl.querySelector('#sx-kd-blk').checked;
         cfg.khuDaoMultiPanel = this.panelBodyEl.querySelector('#sx-kd-mul').checked;
         cfg.khuDaoDiaMm = Math.max(1.5, Number(this.panelBodyEl.querySelector('#sx-kd-dia').value) || 5);
-        cfg.khuDaoExtraDepthMm = Number(this.panelBodyEl.querySelector('#sx-kd-dep').value) || 0;
         cfg.khuDaoAngleTolDeg = Math.max(2, Number(this.panelBodyEl.querySelector('#sx-kd-ang').value) || 15);
         cfg.khuDaoLayer = String(this.panelBodyEl.querySelector('#sx-kd-lay').value || 'ABF_KhuDao').trim() || 'ABF_KhuDao';
       };
@@ -730,35 +727,32 @@ export class SanXuatUiController {
       this.panelTitleEl.textContent = 'Tool 6 — Bào Rãnh CNC (Chuẩn ZSU)';
       this.panelBodyEl.innerHTML = `
         <div class="sx-zsu-card">
-          <div class="sx-row"><span>Tính theo không gian</span><input id="sx-gr-space" type="checkbox" class="sx-toggle" ${cfg.grooveSpaceCalc ? 'checked' : ''} /></div>
-          <div class="sx-row"><span>Khấu hồi giữa</span><input id="sx-gr-mid" type="number" class="sx-inp" value="${cfg.grooveNotchMid}" /></div>
-        </div>
-        <div class="sx-zsu-card">
-          <div class="sx-row"><span>Thống kê rãnh</span><input id="sx-gr-stat" type="checkbox" class="sx-toggle" ${cfg.grooveStats ? 'checked' : ''} /></div>
-          <div class="sx-row"><span>Tên hiển thị</span><input id="sx-gr-name" type="text" class="sx-inp" style="width:120px;" value="${cfg.grooveDisplayName}" /></div>
-          <div class="sx-row"><span>Instance</span><input id="sx-gr-inst" type="text" class="sx-inp" style="width:120px;" value="${cfg.grooveInstance}" /></div>
-          <div class="sx-row"><span>Layer</span><input id="sx-gr-lay" type="text" class="sx-inp" style="width:120px;" value="${cfg.grooveLayer}" /></div>
-        </div>
-        <div class="sx-zsu-card">
+          <div class="sx-row"><span>Chiều rộng (mm)</span><input id="sx-gr-w" type="number" class="sx-inp" value="${cfg.grooveWidthMm}" step="1" /></div>
+          <div class="sx-row"><span>Cách mép (mm)</span><input id="sx-gr-off" type="number" class="sx-inp" value="${cfg.grooveOffsetEdgeMm}" step="5" /></div>
+          <div class="sx-row"><span>Cách hai đầu (mm)</span><input id="sx-gr-both" type="number" class="sx-inp" value="${cfg.grooveBothEndsMm}" /></div>
           <div class="sx-row"><span>Số lượng</span><input id="sx-gr-cnt" type="number" class="sx-inp" value="${cfg.grooveCount}" min="1" max="10" /></div>
           <div class="sx-row"><span>Độ dài cố định</span><input id="sx-gr-fix" type="checkbox" class="sx-toggle" ${cfg.grooveFixedLen ? 'checked' : ''} /></div>
           ${cfg.grooveFixedLen ? `<div class="sx-row"><span>Chiều dài (mm)</span><input id="sx-gr-flen" type="number" class="sx-inp" value="${cfg.grooveFixedLenMm}" step="10" /></div>` : ''}
-          <div class="sx-row"><span>Chiều rộng (mm)</span><input id="sx-gr-w" type="number" class="sx-inp" value="${cfg.grooveWidthMm}" step="1" /></div>
         </div>
-        <div class="sx-zsu-card">
-          <div class="sx-row"><span>Cách hai đầu</span><input id="sx-gr-both" type="number" class="sx-inp" value="${cfg.grooveBothEndsMm}" /></div>
-          <div class="sx-row" style="padding-left:10px;"><span>↳ Cách trước</span><input id="sx-gr-tf" type="number" class="sx-inp" value="${cfg.grooveTrimFrontMm}" /></div>
-          <div class="sx-row" style="padding-left:10px;"><span>↳ Cách sau</span><input id="sx-gr-tb" type="number" class="sx-inp" value="${cfg.grooveTrimBackMm}" /></div>
-          <div class="sx-row"><span>Cách mép (mm)</span><input id="sx-gr-off" type="number" class="sx-inp" value="${cfg.grooveOffsetEdgeMm}" step="5" /></div>
-        </div>
-        <div class="sx-zsu-card">
-          <div class="sx-row"><span>Soi rãnh luồn dây</span><input id="sx-gr-wire" type="checkbox" class="sx-toggle" ${cfg.grooveWireChannel ? 'checked' : ''} /></div>
-          <div class="sx-row"><span>Lỗ cắt xuyên hồi</span><input id="sx-gr-thru" type="checkbox" class="sx-toggle" ${cfg.grooveThroughHole ? 'checked' : ''} /></div>
-          <div class="sx-row"><span>Cạnh dài tối thiểu</span><input id="sx-gr-mine" type="number" class="sx-inp" value="${cfg.grooveMinEdgeMm}" /></div>
-          <div class="sx-row"><span>Ván dày tối thiểu</span><input id="sx-gr-mint" type="number" class="sx-inp" value="${cfg.grooveMinThkMm}" /></div>
-          <div class="sx-row"><span>Mô phỏng đèn</span><input id="sx-gr-led" type="checkbox" class="sx-toggle" ${cfg.grooveLedSim ? 'checked' : ''} /></div>
-          <div class="sx-row"><span>Hiển thị kích thước</span><input id="sx-gr-dim" type="checkbox" class="sx-toggle" ${cfg.grooveShowDim ? 'checked' : ''} /></div>
-        </div>
+        <details class="sx-adv">
+          <summary>Nâng cao</summary>
+          <div class="sx-adv-body">
+            <div class="sx-row"><span>Cách trước (mm)</span><input id="sx-gr-tf" type="number" class="sx-inp" value="${cfg.grooveTrimFrontMm}" /></div>
+            <div class="sx-row"><span>Cách sau (mm)</span><input id="sx-gr-tb" type="number" class="sx-inp" value="${cfg.grooveTrimBackMm}" /></div>
+            <div class="sx-row"><span>Tính theo không gian</span><input id="sx-gr-space" type="checkbox" class="sx-toggle" ${cfg.grooveSpaceCalc ? 'checked' : ''} /></div>
+            <div class="sx-row"><span>Khấu hồi giữa</span><input id="sx-gr-mid" type="number" class="sx-inp" value="${cfg.grooveNotchMid}" /></div>
+            <div class="sx-row"><span>Layer</span><input id="sx-gr-lay" type="text" class="sx-inp" style="width:120px;" value="${cfg.grooveLayer}" /></div>
+            <div class="sx-row"><span>Tên hiển thị</span><input id="sx-gr-name" type="text" class="sx-inp" style="width:120px;" value="${cfg.grooveDisplayName}" /></div>
+            <div class="sx-row"><span>Instance</span><input id="sx-gr-inst" type="text" class="sx-inp" style="width:120px;" value="${cfg.grooveInstance}" /></div>
+            <div class="sx-row"><span>Thống kê rãnh</span><input id="sx-gr-stat" type="checkbox" class="sx-toggle" ${cfg.grooveStats ? 'checked' : ''} /></div>
+            <div class="sx-row"><span>Soi rãnh luồn dây</span><input id="sx-gr-wire" type="checkbox" class="sx-toggle" ${cfg.grooveWireChannel ? 'checked' : ''} /></div>
+            <div class="sx-row"><span>Lỗ cắt xuyên hồi</span><input id="sx-gr-thru" type="checkbox" class="sx-toggle" ${cfg.grooveThroughHole ? 'checked' : ''} /></div>
+            <div class="sx-row"><span>Cạnh dài tối thiểu</span><input id="sx-gr-mine" type="number" class="sx-inp" value="${cfg.grooveMinEdgeMm}" /></div>
+            <div class="sx-row"><span>Ván dày tối thiểu</span><input id="sx-gr-mint" type="number" class="sx-inp" value="${cfg.grooveMinThkMm}" /></div>
+            <div class="sx-row"><span>Mô phỏng đèn</span><input id="sx-gr-led" type="checkbox" class="sx-toggle" ${cfg.grooveLedSim ? 'checked' : ''} /></div>
+            <div class="sx-row"><span>Hiển thị kích thước</span><input id="sx-gr-dim" type="checkbox" class="sx-toggle" ${cfg.grooveShowDim ? 'checked' : ''} /></div>
+          </div>
+        </details>
         <div class="sx-actions">
           <button id="sx-act-gr-clr" class="sx-btn danger">Xóa rãnh vùng chọn</button>
         </div>
@@ -815,7 +809,7 @@ export class SanXuatUiController {
       this.panelTitleEl.textContent = 'Tool 9 — Gắn Bản Lề (ABF_BLE)';
       this.panelBodyEl.innerHTML = `
         <div class="sx-note">
-          Rê chuột gần <b>mép cánh</b> (trái / phải / trên / dưới) → xem trước chén Ø${cfg.hingeCupDiaMm} &amp; 2 lỗ mồi → <b>Click</b> để gắn. Nhấn <b>[Tab]</b> đảo mặt.
+          Rê chuột gần <b>mép cánh</b> → Click để gắn. Nhấn <b>[Tab]</b> đảo mặt (độ sâu khoan chỉnh tại NC Studio).
         </div>
         <div class="sx-zsu-card">
           <div class="sx-row">
@@ -830,21 +824,20 @@ export class SanXuatUiController {
             : `<div class="sx-note" style="margin:2px 0 0;font-size:10px;">≤900→2 • 901–1600→3 • 1601–2100→4 • &gt;2100→5</div>`
           }
           <div class="sx-row"><span>Cách 2 đầu (mm)</span><input id="sx-hg-m" type="number" class="sx-inp" value="${cfg.hingeEndMarginMm ?? 100}" min="25" step="5" /></div>
-        </div>
-        <div class="sx-zsu-card">
           <div class="sx-row"><span>Ø Chén bản lề (mm)</span><input id="sx-hg-dia" type="number" class="sx-inp" value="${cfg.hingeCupDiaMm ?? 35}" min="15" max="45" step="0.5" /></div>
-          <div class="sx-row"><span>Độ sâu chén (mm)</span><input id="sx-hg-dep" type="number" class="sx-inp" value="${cfg.hingeCupDepthMm ?? 12.5}" min="5" max="18" step="0.5" /></div>
           <div class="sx-row"><span>Tâm cách mép (mm)</span><input id="sx-hg-sb" type="number" class="sx-inp" value="${cfg.hingeCupSetbackMm ?? 22.5}" min="15" max="40" step="0.5" /></div>
-          <div class="sx-row"><span>Tag / Layer</span><input id="sx-hg-lay" type="text" class="sx-inp" style="width:115px;" value="${cfg.hingeLayer || 'ABF_BLE'}" /></div>
-        </div>
-        <div class="sx-zsu-card">
           <div class="sx-row"><span>Khoan mồi 2 bên chén</span><input id="sx-hg-plt" type="checkbox" class="sx-toggle" ${cfg.hingePilotEnabled !== false ? 'checked' : ''} /></div>
-          <div class="sx-row"><span>Bước lỗ mồi (mm)</span><input id="sx-hg-psp" type="number" class="sx-inp" value="${cfg.hingePilotSpacingMm ?? 48}" min="20" max="65" step="1" /></div>
-          <div class="sx-row"><span>Ø Lỗ mồi (mm)</span><input id="sx-hg-pdia" type="number" class="sx-inp" value="${cfg.hingePilotDiaMm ?? 3}" min="1.5" max="8" step="0.5" /></div>
-          <div class="sx-row"><span>Sâu lỗ mồi (mm)</span><input id="sx-hg-pdep" type="number" class="sx-inp" value="${cfg.hingePilotDepthMm ?? 6}" min="2" max="15" step="0.5" /></div>
-          <div class="sx-row"><span>Lệch tâm mồi (mm)</span><input id="sx-hg-poff" type="number" class="sx-inp" value="${cfg.hingePilotOffsetMm ?? 6}" min="-10" max="20" step="0.5" /></div>
-          <div class="sx-row"><span>Tag lỗ mồi</span><input id="sx-hg-play" type="text" class="sx-inp" style="width:115px;" value="${cfg.hingePilotLayer || 'ABF_KM'}" /></div>
         </div>
+        <details class="sx-adv">
+          <summary>Nâng cao</summary>
+          <div class="sx-adv-body">
+            <div class="sx-row"><span>Bước lỗ mồi (mm)</span><input id="sx-hg-psp" type="number" class="sx-inp" value="${cfg.hingePilotSpacingMm ?? 48}" min="20" max="65" step="1" /></div>
+            <div class="sx-row"><span>Ø Lỗ mồi (mm)</span><input id="sx-hg-pdia" type="number" class="sx-inp" value="${cfg.hingePilotDiaMm ?? 3}" min="1.5" max="8" step="0.5" /></div>
+            <div class="sx-row"><span>Lệch tâm mồi (mm)</span><input id="sx-hg-poff" type="number" class="sx-inp" value="${cfg.hingePilotOffsetMm ?? 6}" min="-10" max="20" step="0.5" /></div>
+            <div class="sx-row"><span>Tag / Layer</span><input id="sx-hg-lay" type="text" class="sx-inp" style="width:115px;" value="${cfg.hingeLayer || 'ABF_BLE'}" /></div>
+            <div class="sx-row"><span>Tag lỗ mồi</span><input id="sx-hg-play" type="text" class="sx-inp" style="width:115px;" value="${cfg.hingePilotLayer || 'ABF_KM'}" /></div>
+          </div>
+        </details>
         <div class="sx-actions">
           <button id="sx-act-hg-auto" class="sx-btn primary">⚡ Gắn tự động (Vùng chọn)</button>
           <button id="sx-act-hg-clr" class="sx-btn danger">🗑 Xóa bản lề (ABF_BLE)</button>
@@ -857,13 +850,11 @@ export class SanXuatUiController {
         if (cntEl) cfg.hingeFixedCount = Math.max(1, Math.min(10, parseInt(cntEl.value, 10) || 2));
         cfg.hingeEndMarginMm = Math.max(25, Number(this.panelBodyEl.querySelector('#sx-hg-m').value) || 100);
         cfg.hingeCupDiaMm = Math.max(15, Number(this.panelBodyEl.querySelector('#sx-hg-dia').value) || 35);
-        cfg.hingeCupDepthMm = Math.max(2, Number(this.panelBodyEl.querySelector('#sx-hg-dep').value) || 12.5);
         cfg.hingeCupSetbackMm = Math.max(15, Number(this.panelBodyEl.querySelector('#sx-hg-sb').value) || 22.5);
         cfg.hingeLayer = String(this.panelBodyEl.querySelector('#sx-hg-lay').value || 'ABF_BLE').trim() || 'ABF_BLE';
         cfg.hingePilotEnabled = this.panelBodyEl.querySelector('#sx-hg-plt').checked;
         cfg.hingePilotSpacingMm = Math.max(20, Number(this.panelBodyEl.querySelector('#sx-hg-psp').value) || 48);
         cfg.hingePilotDiaMm = Math.max(1.5, Number(this.panelBodyEl.querySelector('#sx-hg-pdia').value) || 3);
-        cfg.hingePilotDepthMm = Math.max(1, Number(this.panelBodyEl.querySelector('#sx-hg-pdep').value) || 6);
         cfg.hingePilotOffsetMm = Number(this.panelBodyEl.querySelector('#sx-hg-poff').value);
         if (!Number.isFinite(cfg.hingePilotOffsetMm)) cfg.hingePilotOffsetMm = 6;
         cfg.hingePilotLayer = String(this.panelBodyEl.querySelector('#sx-hg-play').value || 'ABF_KM').trim() || 'ABF_KM';
@@ -896,25 +887,28 @@ export class SanXuatUiController {
       this.panelTitleEl.textContent = 'Tool 10 — Bo Góc & Trải Mặt Uốn Cong';
       this.panelBodyEl.innerHTML = `
         <div class="sx-note">
-          <b>Bước 1:</b> Click góc đứng của khối hộp để <b>Bo góc R</b> (click lại để bỏ bo).<br/>
-          <b>Bước 2:</b> Bấm nút dưới để bóc thành <b>2 Dưỡng cong (khấu xuyên xương) + Xương đỡ + Tấm trải phẳng Zigzag</b>!
+          <b>Bước 1:</b> Click góc đứng khối hộp để <b>Bo góc R</b>.<br/>
+          <b>Bước 2:</b> Bấm nút dưới để bóc Dưỡng cong + Xương đỡ + Tấm trải phẳng Zigzag.
         </div>
         <div class="sx-zsu-card">
           <div class="sx-row"><span>Bán kính bo R (mm)</span><input id="sx-bd-r" type="number" class="sx-inp" value="${cfg.bendRadiusMm ?? 150}" min="20" max="2000" step="10" /></div>
           <div class="sx-row"><span>Độ dày ván (mm)</span><input id="sx-bd-t" type="number" class="sx-inp" value="${cfg.bendBoardThkMm ?? 17.5}" min="5" max="40" step="0.5" /></div>
           <div class="sx-row"><span>Bản rộng xương đỡ (mm)</span><input id="sx-bd-rib" type="number" class="sx-inp" value="${cfg.bendRibWidthMm ?? 80}" min="30" max="250" step="5" /></div>
-          <div class="sx-row"><span>Không bọc mặt sau tường</span><input id="sx-bd-back" type="checkbox" class="sx-toggle" ${cfg.bendBackOpen !== false ? 'checked' : ''} /></div>
-        </div>
-        <div class="sx-zsu-card">
           <div class="sx-row"><span>Đường kính dao xẻ (mm)</span><input id="sx-bd-dia" type="number" class="sx-inp" value="${cfg.bendToolDiaMm ?? 5}" min="2" max="16" step="0.5" /></div>
           <div class="sx-row"><span>Thịt chừa giữa 2 đường (mm)</span><input id="sx-bd-web" type="number" class="sx-inp" value="${cfg.bendWebMm ?? 4}" min="1" max="20" step="0.5" /></div>
-          <div class="sx-row"><span>Ăn qua mép ván 2 đầu (mm)</span><input id="sx-bd-over" type="number" class="sx-inp" value="${overhangMm}" min="-20" max="20" step="0.5" /></div>
-          <div class="sx-row"><span>ABF_BVE cách mép ngoài (mm)</span><input id="sx-bd-bve" type="number" class="sx-inp" value="${bveOffsetMm}" min="-20" max="20" step="0.5" /></div>
-          <div class="sx-row"><span>Layer xẻ rãnh (Zigzag)</span><input id="sx-bd-lay" type="text" class="sx-inp" style="width:115px;" value="${cfg.bendLayer || 'ABF_XE_RANH'}" /></div>
           <div id="sx-bd-summary" class="sx-note" style="margin:4px 0 0;font-size:10.5px;color:var(--primary);">
             Bước dao: <b>${pitchMm} mm</b> • Ăn qua: <b>+${overhangMm} mm</b> • ABF_BVE: <b>+${bveOffsetMm} mm</b>
           </div>
         </div>
+        <details class="sx-adv">
+          <summary>Nâng cao</summary>
+          <div class="sx-adv-body">
+            <div class="sx-row"><span>Không bọc mặt sau tường</span><input id="sx-bd-back" type="checkbox" class="sx-toggle" ${cfg.bendBackOpen !== false ? 'checked' : ''} /></div>
+            <div class="sx-row"><span>Ăn qua mép ván 2 đầu (mm)</span><input id="sx-bd-over" type="number" class="sx-inp" value="${overhangMm}" min="-20" max="20" step="0.5" /></div>
+            <div class="sx-row"><span>ABF_BVE cách mép ngoài (mm)</span><input id="sx-bd-bve" type="number" class="sx-inp" value="${bveOffsetMm}" min="-20" max="20" step="0.5" /></div>
+            <div class="sx-row"><span>Layer xẻ rãnh (Zigzag)</span><input id="sx-bd-lay" type="text" class="sx-inp" style="width:115px;" value="${cfg.bendLayer || 'ABF_XE_RANH'}" /></div>
+          </div>
+        </details>
         <div class="sx-actions">
           <button id="sx-act-bd-unfold" class="sx-btn primary">⚡ Bóc kết cấu &amp; Trải mặt uốn cong</button>
         </div>

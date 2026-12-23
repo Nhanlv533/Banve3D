@@ -1728,11 +1728,14 @@ export class Viewport3D {
     };
   }
 
-  raycastSolids(mx, my) {
+  raycastSolids(mx, my, ignoreIds = null) {
     const { width, height } = this.getViewportSize();
     this._tmpVec2.set((mx / width) * 2 - 1, -(my / height) * 2 + 1);
     this.raycaster.setFromCamera(this._tmpVec2, this.camera);
-    const hits = this.raycaster.intersectObjects(this.pickableMeshes, false);
+    const rawHits = this.raycaster.intersectObjects(this.pickableMeshes, false);
+    const hits = ignoreIds && ignoreIds.size > 0
+      ? rawHits.filter((it) => !ignoreIds.has(it.object.userData.solidId))
+      : rawHits;
     if (hits.length === 0) return null;
 
     // Ưu tiên Mặt 2D nằm sát ngay trên bề mặt khối 3D (chênh khoảng cách < 4mm) để Push/Pull & Select chọn cực dễ!

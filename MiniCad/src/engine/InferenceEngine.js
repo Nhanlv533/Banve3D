@@ -17,7 +17,30 @@ export class InferenceEngine {
     this.viewport = viewport;
     this.model = sceneModel;
     this.nesting3d = null;
-    this.snapRadiusPx = 9.5;
+    this.snapRadiusPx = 11.5;
+  }
+
+  _effectiveSnapRadiusPx() {
+    const isCoarse = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    return isCoarse ? this.snapRadiusPx + 4.5 : this.snapRadiusPx;
+  }
+
+  _snapToClosestAxisRay(mx, my, origin, maxPx = 12) {
+    let best = null;
+    for (const axis of ['x', 'y', 'z']) {
+      const vec = AXIS_VECS[axis];
+      const pt = this._closestPointOnLineFromRay(mx, my, origin, vec);
+      if (!pt) continue;
+      const len = Math.hypot(pt[0] - origin[0], pt[1] - origin[1], pt[2] - origin[2]);
+      if (len < 2) continue;
+      const sp = this.viewport.projectToScreen(pt);
+      if (!sp) continue;
+      const distPx = Math.hypot(sp.x - mx, sp.y - my);
+      if (distPx <= maxPx && (!best || distPx < best.distPx)) {
+        best = { axis, pt, distPx };
+      }
+    }
+    return best;
   }
 
   setNesting3D(nesting3d) {
@@ -28,7 +51,7 @@ export class InferenceEngine {
    * Tìm điểm bắt 3D tốt nhất tại tọa độ màn hình (mx, my).
    * @param {number} mx
    * @param {number} my
-   * @param {{ origin?: number[]|null, axisLock?: 'x'|'y'|'z'|null }} opts
+   * @param {{ origin?: number[]|null, axisLock?: 'x'|'y'|'z'|null, ignoreIds?: Set<string>|null }} opts
    */
   snap(mx, my, opts = {}) {
     const origin = opts.origin || null;
@@ -41,9 +64,16 @@ export class InferenceEngine {
     // Nếu người dùng khóa trục (→ X, ← Y, ↑ Z) và đã có điểm gốc `origin`
     if (origin && axisLock && AXIS_VECS[axisLock]) {
       const axisVec = AXIS_VECS[axisLock];
+      const isDiscreteRef =
+        raw.type === 'endpoint' ||
+        raw.type === 'midpoint' ||
+        raw.type === 'center' ||
+        raw.type === 'edge' ||
+        raw.type === 'guide' ||
+        raw.type === 'origin';
       let projected;
 
-      if (raw.type !== 'ground') {
+      if (isDiscreteRef) {
         const t =
           (raw.point[0] - origin[0]) * axisVec[0] +
           (raw.point[1] - origin[1]) * axisVec[1] +
@@ -61,46 +91,56 @@ export class InferenceEngine {
       return {
         point: projected,
         screen: scr || raw.screen,
-        type: raw.type,
+        type: isDiscreteRef ? raw.type : 'ground',
         alignedAxis: axisLock,
         locked: true,
         edgeDir: raw.edgeDir || null,
         edgeOrigin: raw.edgeOrigin || null,
         isCncSnap: Boolean(raw.isCncSnap),
         cncLayer: raw.cncLayer || null,
-        refPoint: raw.type !== 'ground' ? raw.point : null,
-        label: raw.type !== 'ground'
+        refPoint: isDiscreteRef ? raw.point : null,
+        label: isDiscreteRef
           ? `Khóa trục ${axisLock.toUpperCase()} ← ${SNAP_STYLES[raw.type]?.label || ''}`
           : `Khóa trục ${axisLock.toUpperCase()}`,
       };
     }
 
-    // Tự động suy luận bắt mềm theo trục X/Y/Z nếu kéo gần song song trục
+    // Tự động suy luận bắt mềm theo trục X/Y/Z (kể cả trục đứng Z ngoài khoảng trống giống SketchUp)
     let alignedAxis = null;
     let finalPt = raw.point;
 
     if (origin) {
-      const dx = finalPt[0] - origin[0];
-      const dy = finalPt[1] - origin[1];
-      const dz = finalPt[2] - origin[2];
-      const len = Math.hypot(dx, dy, dz);
+      const allowSoftSnap = raw.type === 'ground' || raw.type === 'face';
+      if (allowSoftSnap) {
+        const axisHit = this._snapToClosestAxisRay(mx, my, origin, 12.5);
+        if (axisHit) {
+          finalPt = axisHit.pt;
+          alignedAxis = axisHit.axis;
+        }
+      }
 
-      if (len > 5) {
-        const allowSoftSnap = raw.type === 'ground' || raw.type === 'face';
-        const candidates = [
-          { axis: 'x', cos: Math.abs(dx) / len, pt: [origin[0] + dx, origin[1], origin[2]] },
-          { axis: 'y', cos: Math.abs(dy) / len, pt: [origin[0], origin[1] + dy, origin[2]] },
-          { axis: 'z', cos: Math.abs(dz) / len, pt: [origin[0], origin[1], origin[2] + dz] },
-        ].sort((a, b) => b.cos - a.cos);
+      if (!alignedAxis) {
+        const dx = finalPt[0] - origin[0];
+        const dy = finalPt[1] - origin[1];
+        const dz = finalPt[2] - origin[2];
+        const len = Math.hypot(dx, dy, dz);
 
-        const best = candidates[0];
-        if (best.cos > 0.9985) {
-          alignedAxis = best.axis;
-        } else if (allowSoftSnap && best.cos > 0.992) {
-          const sp = this.viewport.projectToScreen(best.pt);
-          if (sp && Math.hypot(sp.x - mx, sp.y - my) <= 14) {
-            finalPt = best.pt;
+        if (len > 3) {
+          const candidates = [
+            { axis: 'x', cos: Math.abs(dx) / len, pt: [origin[0] + dx, origin[1], origin[2]] },
+            { axis: 'y', cos: Math.abs(dy) / len, pt: [origin[0], origin[1] + dy, origin[2]] },
+            { axis: 'z', cos: Math.abs(dz) / len, pt: [origin[0], origin[1], origin[2] + dz] },
+          ].sort((a, b) => b.cos - a.cos);
+
+          const best = candidates[0];
+          if (best.cos > 0.9985) {
             alignedAxis = best.axis;
+          } else if (allowSoftSnap && best.cos > 0.99) {
+            const sp = this.viewport.projectToScreen(best.pt);
+            if (sp && Math.hypot(sp.x - mx, sp.y - my) <= 14) {
+              finalPt = best.pt;
+              alignedAxis = best.axis;
+            }
           }
         }
       }
@@ -128,7 +168,7 @@ export class InferenceEngine {
   }
 
   _pickRawSnap(mx, my, origin, ignoreIds = null) {
-    const R = this.snapRadiusPx;
+    const R = this._effectiveSnapRadiusPx();
     const solids = this.model.getVisibleSolids();
 
     const pointCands = [];
@@ -574,7 +614,7 @@ export class InferenceEngine {
     }
 
     // 4. Bắt trên mặt khối (On Face)
-    const faceHit = this.viewport.raycastSolids(mx, my);
+    const faceHit = this.viewport.raycastSolids(mx, my, ignoreIds);
     if (faceHit && (!ignoreIds || !ignoreIds.has(faceHit.solidId))) {
       return {
         type: 'face',
