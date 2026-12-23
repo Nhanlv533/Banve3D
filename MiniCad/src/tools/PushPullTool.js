@@ -276,8 +276,9 @@ export class PushPullTool extends BaseTool {
 
   _computeDragDistance(mx, my, drag) {
     const n = drag.face.normal;
-    const snap = this.app.inference.snap(mx, my, { origin: drag.originPt });
-    if (snap && (snap.type === 'endpoint' || snap.type === 'midpoint' || snap.type === 'edge' || snap.type === 'origin' || snap.type === 'guide')) {
+    const ignoreIds = drag.solid ? new Set([drag.solid.id]) : null;
+    const snap = this.app.inference.snap(mx, my, { origin: drag.originPt, ignoreIds });
+    if (snap && (snap.type === 'endpoint' || snap.type === 'midpoint' || snap.type === 'center' || snap.type === 'edge' || snap.type === 'face' || snap.type === 'origin' || snap.type === 'guide')) {
       drag.refSnap = snap;
       const rel = v3.sub(snap.point, drag.face.points[0]);
       return v3.dot(rel, n);

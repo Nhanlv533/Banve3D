@@ -103,9 +103,15 @@ export class MoveTool extends BaseTool {
   _refreshSnap(mx, my) {
     this.lastMouse = { x: mx, y: my };
     const origin = this.drag ? this.drag.basePt : null;
+    let ignoreIds = null;
+    if (this.drag) {
+      const moving = this.drag.copyMode ? (this.drag.previewCopies || []) : (this.drag.targets || []);
+      if (moving.length > 0) ignoreIds = new Set(moving.map((s) => s.id));
+    }
     this.hoverSnap = this.app.inference.snap(mx, my, {
       origin,
       axisLock: this._effectiveLock(),
+      ignoreIds,
     });
 
     if (!this.drag) {

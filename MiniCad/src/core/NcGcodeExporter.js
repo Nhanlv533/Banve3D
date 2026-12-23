@@ -1034,18 +1034,20 @@ export function collectLayersFromSheets(sheets, layerRulesInput = null) {
         touch('_ABF_CUTTING_LINES', DEFAULT_LAYER_RULES._ABF_CUTTING_LINES);
       }
       for (const h of (it.holes || [])) {
-        const lay = h.tag || (h.type === 'cam' ? 'ABF_CAM_D16' : (h.type === 'khudao' ? 'ABF_KhuDao' : 'ABF_CHOT_D5'));
-        const isCam = h.type === 'cam' || (Number(h.diaMm) || 5) > 6;
-        const isKd = h.type === 'khudao' || lay.toUpperCase().includes('KHUDAO');
+        const isHingeCup = h.type === 'hinge_cup';
+        const isHingePilot = h.type === 'hinge_pilot';
+        const isKd = h.type === 'khudao' || String(h.tag || '').toUpperCase().includes('KHUDAO');
+        const isCam = h.type === 'cam' || isHingeCup || (!isKd && !isHingePilot && (Number(h.diaMm) || 5) > 6.5);
+        const lay = h.tag || (isHingeCup ? 'ABF_BLE' : (isHingePilot ? 'ABF_KM' : (isCam ? 'ABF_CAM_D16' : (isKd ? 'ABF_KhuDao' : 'ABF_CHOT_D5'))));
         touch(lay, {
           enabled: true,
           toolNum: 4,
           strategy: isCam ? 'pocket' : 'drill',
-          depthMm: isKd ? 0 : (isCam ? 14.0 : 12.0),
+          depthMm: isKd ? 0 : (isHingeCup ? 12.5 : (isHingePilot ? 6.0 : (isCam ? 14.0 : 12.0))),
           through: isKd,
           label: lay,
           color: isKd ? '#2563eb' : (isCam ? '#d97706' : '#0891b2'),
-          order: isKd ? 12 : (isCam ? 20 : 10),
+          order: isKd ? 12 : (isHingeCup ? 25 : (isHingePilot ? 11 : (isCam ? 20 : 10))),
         });
       }
       for (const m of (it.mortises || [])) {
@@ -1140,18 +1142,17 @@ export function buildSheetNCWithMeta(sheet, postInput = null, settingsInput = {}
         enabled: true,
         toolNum: cfg.mainToolNum || 4,
         strategy: isCam ? 'pocket' : 'drill',
-        depthMm: isHingeCup ? (Number(h.depthMm) || 12.5) : (isCam ? (cfg.camDepthMm || 14.0) : (cfg.chotDepthMm || 12.0)),
+        depthMm: isHingeCup ? 12.5 : (isHingePilot ? 6.0 : (isCam ? (cfg.camDepthMm || 14.0) : (cfg.chotDepthMm || 12.0))),
         through: isKhuDao ? cfg.khuDaoThrough !== false : false,
         label: lay,
         color: isKhuDao ? '#2563eb' : (isCam ? '#d97706' : '#0891b2'),
-        order: isKhuDao ? 12 : (isCam ? 20 : 10),
+        order: isKhuDao ? 12 : (isHingeCup ? 25 : (isHingePilot ? 11 : (isCam ? 20 : 10))),
       });
       if (rule.enabled === false) continue;
 
       const tool = resolveToolForRule(rule);
       const b = ensureBucket(lay, { layer: lay, rule, tool, order: rule.order || 15 });
-      const effDepth = isHingePilot && Number(h.depthMm) > 0 && !rule.depthExpr ? Number(h.depthMm) : rule.depthMm;
-      const zVal = depthToZ(effDepth, isHingePilot && !rule.depthExpr ? false : rule.through, rule.depthExpr);
+      const zVal = depthToZ(rule.depthMm, rule.through, rule.depthExpr);
       if (isHingePilot || dia <= tool.diaMm + 0.45 || rule.strategy === 'drill') {
         b.drills.push({ x: Number(h.x), y: Number(h.y), z: zVal });
       } else {
@@ -1209,22 +1210,22 @@ export function buildSheetNCWithMeta(sheet, postInput = null, settingsInput = {}
       cx /= g.poly.length; cy /= g.poly.length;
 
       const lay = g.layer || 'ABF_RANH';
-      const defaultBig = cfg.useGrooveTool && wid >= (Number(cfg.grooveToolMinWidthMm) || 10.0);
+      const isPathCut = Boolean(g.isCenterline || g.isPolyline);
+      const defaultBig = !isPathCut && cfg.useGrooveTool && wid >= (Number(cfg.grooveToolMinWidthMm) || 10.0);
       const rule = getRule(lay, {
         enabled: true,
         toolNum: defaultBig ? (cfg.grooveToolNum || 5) : (cfg.mainToolNum || 4),
-        strategy: 'pocket',
-        depthMm: defaultBig ? (cfg.bigGrooveDepthMm || 7.0) : (cfg.smallGrooveDepthMm || 9.0),
+        strategy: isPathCut ? 'on' : 'pocket',
+        depthMm: isPathCut ? 15.5 : (defaultBig ? (cfg.bigGrooveDepthMm || 7.0) : (cfg.smallGrooveDepthMm || 9.0)),
         through: false,
         label: lay,
-        color: defaultBig ? '#9333ea' : '#ea580c',
-        order: defaultBig ? 50 : 40,
+        color: isPathCut ? '#e11d48' : (defaultBig ? '#9333ea' : '#ea580c'),
+        order: isPathCut ? 42 : (defaultBig ? 50 : 40),
       });
       if (rule.enabled === false) continue;
 
       const tool = resolveToolForRule(rule);
       const b = ensureBucket(lay, { layer: lay, rule, tool, order: rule.order || (defaultBig ? 50 : 40) });
-      const effDepth = ((g.isCenterline || g.isPolyline) && Number(g.depthMm) > 0 && !rule.depthExpr) ? Number(g.depthMm) : rule.depthMm;
       b.grooves.push({
         cx, cy,
         halfU: len * 0.5,
@@ -1233,7 +1234,7 @@ export function buildSheetNCWithMeta(sheet, postInput = null, settingsInput = {}
         isCenterline: Boolean(g.isCenterline),
         isPolyline: Boolean(g.isPolyline && Array.isArray(g.path2D) && g.path2D.length >= 2),
         path2D: g.isPolyline ? g.path2D : null,
-        z: depthToZ(effDepth, rule.through, rule.depthExpr),
+        z: depthToZ(rule.depthMm, rule.through, rule.depthExpr),
       });
     }
 

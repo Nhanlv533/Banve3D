@@ -2188,6 +2188,45 @@ select.sx-inp {
   flex-direction: column;
   gap: 5px;
 }
+.sx-adv {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+.sx-adv > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+.sx-adv > summary::-webkit-details-marker {
+  display: none;
+}
+.sx-adv > summary::after {
+  content: '▸';
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+.sx-adv[open] > summary {
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+.sx-adv[open] > summary::after {
+  transform: rotate(90deg);
+}
+.sx-adv-body {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
 .sx-cnc-panel .sx-panel-body {
   max-height: calc(100vh - 140px);
   overflow-y: auto;
