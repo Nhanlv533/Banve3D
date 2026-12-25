@@ -33,8 +33,10 @@ function isDrawerPanel(solid) {
 
 function isDoorPanel(solid) {
   if (solid.kind === 'door') return true;
+  const tag = String(solid.tag || '').toUpperCase();
+  if (tag.includes('_CANH')) return true;
   const nm = String(solid.name || '').toLowerCase();
-  return nm.includes('canh');
+  return nm.includes('canh') || nm.includes('phao');
 }
 
 function isPlinthPanel(solid) {
@@ -603,7 +605,7 @@ export class SanXuatCncEngine {
 
           const ovLen = rangeOverlap(pa.min[ed.lenAxis], pa.max[ed.lenAxis], pb.min[ed.lenAxis], pb.max[ed.lenAxis]);
           const ovThk = rangeOverlap(pa.min[pa.thkAxisIdx], pa.max[pa.thkAxisIdx], pb.min[pa.thkAxisIdx], pb.max[pa.thkAxisIdx]);
-          if (!ovLen || !ovThk || ovLen[2] < 80.0 || ovThk[2] < pa.thkMm * 0.6) continue;
+          if (!ovLen || !ovThk || ovLen[2] < 50.0 || ovThk[2] < pa.thkMm * 0.6) continue;
 
           const key = `${pa.solid.id}_${pb.solid.id}_${ed.axis}_${ed.sign}_${Math.round(ovLen[0])}`;
           if (seen.has(key)) continue;
@@ -669,23 +671,12 @@ export class SanXuatCncEngine {
   }
 
   _computePositions(lenMm, marginMm, maxSpacingMm, fixedCount, countVal) {
-    if (fixedCount) {
-      const n = Math.max(1, Math.round(Number(countVal) || 1));
-      if (n === 1) return [lenMm * 0.5];
-      const m = Math.min(marginMm, lenMm * 0.35);
-      const span = lenMm - 2 * m;
-      if (span < 10) return [lenMm * 0.5];
-      const pts = [];
-      for (let i = 0; i < n; i++) pts.push(m + (span * i) / (n - 1));
-      return pts;
-    }
-
-    if (lenMm < 120) return [lenMm * 0.5];
     const m = Math.min(marginMm, lenMm * 0.35);
     const span = lenMm - 2 * m;
-    if (span < 28) return [lenMm * 0.5];
+    if (span < 10) return [lenMm * 0.5];
 
-    const n = Math.max(2, Math.ceil(span / maxSpacingMm) + 1);
+    let n = fixedCount ? Math.max(1, countVal) : Math.max(2, Math.ceil(span / maxSpacingMm) + 1);
+    if (n === 1) return [lenMm * 0.5];
     const pts = [];
     for (let i = 0; i < n; i++) {
       pts.push(m + (span * i) / (n - 1));
@@ -701,15 +692,9 @@ export class SanXuatCncEngine {
     }
 
     const allBoards = getAllVisibleBoards(this.app);
-    // Khi người dùng chủ động chọn ít tấm (<= 8 tấm), không tự lọc bỏ theo tên (rải hết khớp chạm hợp lệ)
-    const isTargetedSel = selBoards.length <= 8;
-    const joints = this._findButtJoints(
-      selBoards,
-      allBoards,
-      isTargetedSel ? { skipDoors: false, skipDrawers: false, plinthBottomOnly: false } : {}
-    );
+    const joints = this._findButtJoints(selBoards, allBoards);
     if (joints.length === 0) {
-      this.app.setStatus('Không tìm thấy khớp vuông góc hợp lệ nào trong vùng đã chọn.');
+      this.app.setStatus('Không tìm thấy khớp vuông góc hợp lệ nào trong vùng đã chọn (đã bỏ qua ngăn kéo, cánh & khớp ngang chân đế).');
       return 0;
     }
 
@@ -3424,9 +3409,58 @@ export class SanXuatCncEngine {
   autoApplyHingesSelection() {
     const selected = getSelectedBoards(this.app);
     const allBoards = getAllVisibleBoards(this.app);
-    const candidates = selected.length > 0 ? selected : allBoards.filter((b) => isDoorPanel(b.solid));
+    const pool = selected.length > 0 ? selected : allBoards;
+
+    // 1. Lọc TUYỆT ĐỐI chỉ nhận tấm CÁNH mở bản lề (loại sạch Hồi, Đáy, Đợt, Hậu, Xà, Chân, Phào, Chắn cánh, Mặt ngăn kéo, Cánh lùa...)
+    const isStrictHingedDoor = (b) => {
+      if (!b || !b.solid) return false;
+      // Cánh mở phải đứng (trục độ dày là X hoặc Y, KHÔNG nằm ngang Z)
+      if (b.thkAxisIdx === 2) return false;
+      if (b.size[2] < 120) return false;
+      const nm = String(b.solid.name || '').toLowerCase();
+      const tag = String(b.solid.tag || '').toUpperCase();
+      const excluded = [
+        'hoi', 'vach', 'day', 'dot', 'dinh', 'noc', 'hau', 'xa_', '_xa',
+        'chan_', '_chan', 'chande', 'phao', 'mat_nk', 'ngan_keo', 'canh_lua', 'lua',
+        'yem', 'vai', 'dat_', 'thang', 'duong', 'xuong', 'trai',
+      ];
+      if (excluded.some((k) => nm.includes(k))) return false;
+      if (nm.includes('canh') || nm.includes('door')) return true;
+      if (b.solid.kind === 'door' || tag.includes('_CANH')) return true;
+      return false;
+    };
+
+    // 2. Lọc TUYỆT ĐỐI chỉ nhận tấm HỒI đứng áp sát vuông góc sau cánh (loại Hậu, Đáy, Đợt, Xà, Cánh...)
+    const isStrictSideHoi = (other, doorBoard, inwardAxis) => {
+      if (!other || !other.solid || other.solid.id === doorBoard.solid.id) return false;
+      if (other.thkAxisIdx !== inwardAxis) return false; // Hồi đứng vuông góc mặt cánh
+      if (other.thkMm < 10) return false;                // Loại tấm hậu mỏng (6-9mm)
+      if (isStrictHingedDoor(other)) return false;       // Không bắt bản lề vào 1 tấm cánh khác
+      const nm = String(other.solid.name || '').toLowerCase();
+      const nonHoi = ['hau', 'mat_nk', 'ngan_keo', 'canh', 'phao', 'chan_', 'xa_', 'dot', 'day', 'noc', 'dinh'];
+      if (nonHoi.some((k) => nm.includes(k)) && !nm.includes('hoi') && !nm.includes('vach')) return false;
+
+      // Chiều sâu hồi (dọc trục độ dày của cánh) phải đủ là tấm Hồi thực tế (>= 100mm)
+      const thkAx = doorBoard.thkAxisIdx;
+      if (other.size[thkAx] < 100) return false;
+
+      // Phải giao chiều cao đáng kể với cánh (tránh bắt nhầm hồi cục trên/dưới khác tầng)
+      const ovZ = Math.min(doorBoard.max[2], other.max[2]) - Math.max(doorBoard.min[2], other.min[2]);
+      if (ovZ < Math.min(doorBoard.size[2], 140) * 0.5) return false;
+
+      // Hồi phải nằm sát ngay phía sau cánh (phủ bì hở <= 25mm) hoặc ôm cạnh cánh (lọt lòng giao nhau trên trục thkAx)
+      const depthGap = Math.max(
+        0,
+        other.min[thkAx] - doorBoard.max[thkAx],
+        doorBoard.min[thkAx] - other.max[thkAx]
+      );
+      if (depthGap > 25) return false;
+      return true;
+    };
+
+    const candidates = pool.filter(isStrictHingedDoor);
     if (candidates.length === 0) {
-      this.app.setStatus('Hãy chọn ít nhất 1 tấm cánh để gắn bản lề tự động.');
+      this.app.setStatus('Không có tấm Cánh nào trong vùng chọn để gắn bản lề tự động (chỉ gắn trên Cánh có Hồi áp sát).');
       return 0;
     }
 
@@ -3436,25 +3470,27 @@ export class SanXuatCncEngine {
     const layer = String(this.cfg.hingeLayer || 'ABF_BLE').trim() || 'ABF_BLE';
 
     for (const b of candidates) {
-      // Chọn trục dài đứng (ưu tiên trục Z nếu tấm đứng) làm cạnh gắn bản lề
-      const uAx = b.axis1Idx;
-      const vAx = b.axis2Idx;
-      const edgeAxis = (uAx === 2 || vAx === 2) ? 2 : (b.size[uAx] >= b.size[vAx] ? uAx : vAx);
-      const inwardAxis = edgeAxis === uAx ? vAx : uAx;
-      const faceSign = this._detectHingeInnerFaceSign(b);
+      const edgeAxis = 2; // Cạnh đứng Z của cánh
+      const inwardAxis = b.axis1Idx === 2 ? b.axis2Idx : b.axis1Idx;
+      const thkAx = b.thkAxisIdx;
 
-      // Tìm hồi đứng gần mép min hay mép max của inwardAxis
-      let bestSign = 1;
+      // Tìm đúng tấm Hồi đứng áp sát mép trái (min) hoặc mép phải (max) của cánh
+      let bestSign = 0;
       let bestDist = Infinity;
+      let bestSide = null;
       for (const other of allBoards) {
-        if (other.solid.id === b.solid.id) continue;
-        if (other.thkAxisIdx !== inwardAxis) continue;
-        if (!rangeOverlap(b.min[edgeAxis] - 40, b.max[edgeAxis] + 40, other.min[edgeAxis], other.max[edgeAxis])) continue;
+        if (!isStrictSideHoi(other, b, inwardAxis)) continue;
         const dMin = Math.abs(other.center[inwardAxis] - b.min[inwardAxis]);
         const dMax = Math.abs(other.center[inwardAxis] - b.max[inwardAxis]);
-        if (dMin < bestDist && dMin < 80) { bestDist = dMin; bestSign = 1; }
-        if (dMax < bestDist && dMax < 80) { bestDist = dMax; bestSign = -1; }
+        if (dMin < bestDist && dMin <= 45) { bestDist = dMin; bestSign = 1; bestSide = other; }
+        if (dMax < bestDist && dMax <= 45) { bestDist = dMax; bestSign = -1; bestSide = other; }
       }
+
+      // TUYỆT ĐỐI KHÔNG ĐÁNH nếu không tìm thấy tấm Hồi đứng nào áp sát mép cánh!
+      if (!bestSide || bestSign === 0) continue;
+
+      // Mặt gắn chén bản lề luôn quay vào phía Hồi; nét đứt ABF_MO_CANH quay ra mặt ngoài
+      const faceSign = bestSide.center[thkAx] >= b.center[thkAx] ? 1 : -1;
 
       const pv = this._buildHingePreviewFromSpec(b, edgeAxis, inwardAxis, bestSign, faceSign);
       if (!pv) continue;
@@ -3470,7 +3506,7 @@ export class SanXuatCncEngine {
     }
 
     if (appliedPanels === 0) {
-      this.app.setStatus('Không tìm thấy tấm cánh phù hợp để gắn bản lề.');
+      this.app.setStatus('Không tìm thấy cặp Cánh ↔ Hồi nào áp sát nhau để gắn bản lề tự động.');
       return 0;
     }
 
@@ -3484,7 +3520,7 @@ export class SanXuatCncEngine {
     const after = this.app.model.toJSON();
     this._recordUndo(`Gắn bản lề tự động (${totalCups} chén / ${appliedPanels} cánh)`, before, after);
     this.app.model.emit('change');
-    this.app.setStatus(`✔ Đã gắn tự động ${totalCups} bản lề (Layer "${layer}") cho ${appliedPanels} cánh!`);
+    this.app.setStatus(`✔ Đã gắn tự động ${totalCups} bản lề (Layer "${layer}") chỉ trên ${appliedPanels} cánh có Hồi áp sát!`);
     return totalCups;
   }
 
