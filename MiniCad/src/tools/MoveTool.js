@@ -20,6 +20,14 @@ export class MoveTool extends BaseTool {
     this.hoverSnap = null;
     this.lastMouse = null;
     this.shiftAxisLock = null;
+    this._mobAxis = 'x';
+    this._mobSign = 1;
+    this._mobPanelEl = null;
+    this._mobSelUnsub = null;
+  }
+
+  _isMobileLayout() {
+    return typeof window !== 'undefined' && window.innerWidth <= 900;
   }
 
   activate() {
@@ -30,12 +38,24 @@ export class MoveTool extends BaseTool {
     this.app.vcb.setLabel('Khoảng cách');
     this.app.vcb.setLiveValue('0 mm');
     this._updateStatus();
+    if (this._isMobileLayout()) {
+      this._showMobileMovePanel(true);
+      if (!this._mobSelUnsub && this.app.model && typeof this.app.model.on === 'function') {
+        this._mobSelUnsub = this.app.model.on('selection', () => this._syncMobileMoveCount());
+      }
+      this._syncMobileMoveCount();
+    }
   }
 
   deactivate() {
     if (this.drag) this._abortDrag();
     this.app.viewport.setHoveredSolid(null);
     this.hoverSnap = null;
+    this._showMobileMovePanel(false);
+    if (this._mobSelUnsub) {
+      this._mobSelUnsub();
+      this._mobSelUnsub = null;
+    }
   }
 
   onCancel() {
@@ -43,6 +63,147 @@ export class MoveTool extends BaseTool {
       this._abortDrag();
       this.app.vcb.setLiveValue('0 mm');
       this._updateStatus();
+    } else if (this._isMobileLayout() && this.app.tools && typeof this.app.tools.activate === 'function') {
+      this.app.tools.activate('select');
+    }
+  }
+
+  moveSelectedByAxis(axis, distMm, keepCopy = false) {
+    const targets = this.app.model.getSelectedSolids();
+    if (targets.length === 0) {
+      this.app.setStatus('Chưa chọn khối nào — chạm trực tiếp vào khối trên màn hình 3D để chọn.');
+      return false;
+    }
+    const d = Number(distMm);
+    if (!Number.isFinite(d) || Math.abs(d) < 1e-6) {
+      this.app.setStatus('Nhập khoảng cách khác 0 (mm) rồi ấn OK.');
+      return false;
+    }
+    const ax = String(axis || 'x').toLowerCase();
+    const delta = ax === 'y' ? [0, d, 0] : (ax === 'z' ? [0, 0, d] : [d, 0, 0]);
+    const beforeSnaps = targets.map((s) => s.snapshotGeometry());
+    this._commitMoveOrCopy(targets, beforeSnaps, [], delta, Boolean(keepCopy));
+    if (this.app.vcb) {
+      this.app.vcb.setLiveValue(`${fmtMm(Math.abs(d))} mm`);
+    }
+    this._syncMobileMoveCount();
+    if (this.app.viewport && typeof this.app.viewport.render === 'function') {
+      this.app.viewport.render();
+    }
+    return true;
+  }
+
+  _ensureMobileMovePanel() {
+    if (this._mobPanelEl || typeof document === 'undefined') return this._mobPanelEl;
+    const el = document.createElement('div');
+    el.id = 'mob-move-panel';
+    el.className = 'mob-move-panel';
+    el.innerHTML = `
+      <div class="mob-mv-head">
+        <span>Di chuyển (<b id="mob-mv-cnt">0 khối</b>)</span>
+        <button type="button" class="mob-mv-x" id="mob-mv-close" title="Đóng">✕</button>
+      </div>
+      <div class="mob-mv-axes">
+        <button type="button" class="mob-mv-ax ax-x active" data-ax="x">Trục X</button>
+        <button type="button" class="mob-mv-ax ax-y" data-ax="y">Trục Y</button>
+        <button type="button" class="mob-mv-ax ax-z" data-ax="z">Trục Z</button>
+      </div>
+      <div class="mob-mv-row">
+        <button type="button" class="mob-mv-sign" id="mob-mv-sign" title="Đổi chiều dương / âm">+</button>
+        <input type="text" inputmode="decimal" class="mob-mv-inp" id="mob-mv-dist" placeholder="Nhập cự li..." value="100" />
+        <span class="mob-mv-unit">mm</span>
+        <button type="button" class="mob-mv-ok" id="mob-mv-ok">✓ OK</button>
+      </div>
+      <label class="mob-mv-copy">
+        <input type="checkbox" id="mob-mv-copy" />
+        <span>Giữ lại bản sao (Copy)</span>
+      </label>
+    `;
+
+    el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+
+    const axBtns = Array.from(el.querySelectorAll('.mob-mv-ax'));
+    const syncAxisUI = () => {
+      axBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.ax === this._mobAxis));
+    };
+    axBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._mobAxis = btn.dataset.ax || 'x';
+        syncAxisUI();
+      });
+    });
+
+    const signBtn = el.querySelector('#mob-mv-sign');
+    const syncSignUI = () => {
+      if (!signBtn) return;
+      signBtn.textContent = this._mobSign >= 0 ? '+' : '−';
+      signBtn.classList.toggle('neg', this._mobSign < 0);
+    };
+    if (signBtn) {
+      signBtn.addEventListener('click', () => {
+        this._mobSign = this._mobSign >= 0 ? -1 : 1;
+        syncSignUI();
+      });
+    }
+
+    const distInp = el.querySelector('#mob-mv-dist');
+    const copyChk = el.querySelector('#mob-mv-copy');
+    const okBtn = el.querySelector('#mob-mv-ok');
+    const closeBtn = el.querySelector('#mob-mv-close');
+
+    const runApply = () => {
+      const raw = String(distInp?.value || '').trim().replace(',', '.');
+      const num = parseFloat(raw);
+      if (!Number.isFinite(num) || Math.abs(num) < 1e-6) {
+        this.app.setStatus('Nhập khoảng cách khác 0 (mm) rồi ấn OK.');
+        if (distInp) distInp.focus();
+        return;
+      }
+      const signedDist = (raw.startsWith('-') || raw.startsWith('+')) ? num : (num * this._mobSign);
+      this.moveSelectedByAxis(this._mobAxis, signedDist, Boolean(copyChk?.checked));
+      if (distInp) distInp.blur();
+    };
+
+    if (okBtn) okBtn.addEventListener('click', runApply);
+    if (distInp) {
+      distInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          runApply();
+        }
+      });
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        if (this.app.tools && typeof this.app.tools.activate === 'function') {
+          this.app.tools.activate('select');
+        }
+      });
+    }
+
+    document.body.appendChild(el);
+    this._mobPanelEl = el;
+    syncAxisUI();
+    syncSignUI();
+    return el;
+  }
+
+  _syncMobileMoveCount() {
+    if (!this._mobPanelEl) return;
+    const cntEl = this._mobPanelEl.querySelector('#mob-mv-cnt');
+    if (!cntEl) return;
+    const n = this.app.model ? this.app.model.getSelectedSolids().length : 0;
+    cntEl.textContent = n > 0 ? `${n} khối` : 'Chạm khối để chọn';
+  }
+
+  _showMobileMovePanel(show) {
+    if (typeof document === 'undefined') return;
+    if (show) {
+      const el = this._ensureMobileMovePanel();
+      if (el) el.classList.add('open');
+    } else if (this._mobPanelEl) {
+      this._mobPanelEl.classList.remove('open');
     }
   }
 
@@ -138,6 +299,26 @@ export class MoveTool extends BaseTool {
 
   onMouseDown(ev) {
     if (ev.button !== 0) return;
+
+    // Trên Mobile: chạm trực tiếp lên khối để chọn (hoặc chọn cả Group) ngay trong MoveTool,
+    // còn việc di chuyển / copy thực hiện bằng bảng trục X/Y/Z phía dưới
+    if (this._isMobileLayout() && ev.raw?.pointerType === 'touch') {
+      const hit = this.app.viewport.raycastSolids(ev.x, ev.y);
+      if (hit) {
+        const solid = this.app.model.solids.get(hit.solidId);
+        if (solid) {
+          const idsToPick = (solid.groupId && this.app.model.activeGroupId !== solid.groupId)
+            ? this.app.model.getGroupMemberIds(solid.groupId)
+            : [hit.solidId];
+          this.app.model.setSelection(idsToPick, []);
+          this._syncMobileMoveCount();
+          this.app.setStatus(`Đã chọn ${idsToPick.length} khối — Chọn trục X/Y/Z, nhập cự li (mm) rồi ấn OK.`);
+          this.app.viewport.render();
+        }
+      }
+      return;
+    }
+
     this._refreshSnap(ev.x, ev.y);
     if (!this.hoverSnap) return;
 
