@@ -132,7 +132,7 @@ export class ToolManager {
         touches.set(e.pointerId, { x: pt.x, y: pt.y });
 
         if (touches.size === 1) {
-          if (this.activeTool && this.activeTool.id === 'select' && !this.mobileBoxSelect) {
+          if (this.activeTool && ((this.activeTool.id === 'select' && !this.mobileBoxSelect) || this.activeTool.id === 'sx_cnc')) {
             touchState = { mode: 'tap_or_orbit', startX: pt.x, startY: pt.y, lastX: pt.x, lastY: pt.y, raw: e };
           } else {
             touchState = { mode: 'tool', lastX: pt.x, lastY: pt.y };

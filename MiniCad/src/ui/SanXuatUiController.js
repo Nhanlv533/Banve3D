@@ -45,6 +45,7 @@ export class SanXuatUiController {
     if (this.btnCloseEl) {
       this.btnCloseEl.addEventListener('click', () => this.closePanel());
     }
+    this._initMobileCncControls();
 
     // Phím tắt Alt+A cho Dán cạnh tự động & phím ` (Backquote / 192) ẩn/hiện nhanh bảng HUD thông số kiểu ZSU
     window.addEventListener('keydown', (e) => {
@@ -60,6 +61,124 @@ export class SanXuatUiController {
         this.closePanel();
       }
     });
+  }
+
+  _initMobileCncControls() {
+    // 1. Nút "👁 Xem 3D & Đặt" trên tiêu đề bảng CNC (chỉ hiện trên màn hình nhỏ <= 900px)
+    const head = this.panelEl?.querySelector('.sx-panel-head');
+    if (head && this.btnCloseEl && !document.getElementById('sx-mob-to-3d')) {
+      const btnWrap = document.createElement('div');
+      btnWrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+      const to3dBtn = document.createElement('button');
+      to3dBtn.id = 'sx-mob-to-3d';
+      to3dBtn.type = 'button';
+      to3dBtn.className = 'sx-mob-only sx-mob-to3d-btn';
+      to3dBtn.textContent = '👁 Xem 3D & Đặt';
+      to3dBtn.addEventListener('click', () => this.setMobilePanelCollapsed(true));
+      this.btnCloseEl.parentNode.insertBefore(btnWrap, this.btnCloseEl);
+      btnWrap.appendChild(to3dBtn);
+      btnWrap.appendChild(this.btnCloseEl);
+      this.mobTo3dBtnEl = to3dBtn;
+    }
+
+    // 2. Pill nhỏ gọn ở góc trên trái khi bảng thông số đang thu gọn trên Mobile
+    if (!document.getElementById('sx-mob-settings-pill')) {
+      const pill = document.createElement('div');
+      pill.id = 'sx-mob-settings-pill';
+      pill.className = 'sx-mob-settings-pill';
+      pill.style.display = 'none';
+      pill.innerHTML = `
+        <button id="sx-mob-open-cfg" type="button" class="sx-mob-pill-btn">⚙ <span id="sx-mob-pill-lbl">Thông số</span></button>
+        <button id="sx-mob-exit-tool" type="button" class="sx-mob-pill-close" title="Thoát công cụ">✕</button>
+      `;
+      document.body.appendChild(pill);
+      pill.querySelector('#sx-mob-open-cfg')?.addEventListener('click', () => this.setMobilePanelCollapsed(false));
+      pill.querySelector('#sx-mob-exit-tool')?.addEventListener('click', () => this.closePanel());
+      this.mobSettingsPillEl = pill;
+      this.mobPillLblEl = pill.querySelector('#sx-mob-pill-lbl');
+    }
+
+    // 3. Thanh xác nhận nổi 2 bước (Chạm xem Preview 3D -> Bấm ✓ Đặt rãnh / ⇄ Đảo / ⚙ / ✕)
+    if (!document.getElementById('sx-mob-confirm-bar')) {
+      const bar = document.createElement('div');
+      bar.id = 'sx-mob-confirm-bar';
+      bar.className = 'sx-mob-confirm-bar';
+      bar.style.display = 'none';
+      bar.innerHTML = `
+        <button id="sx-mob-act-apply" type="button" class="sx-mob-cfm-btn primary" disabled>✓ Chạm mặt tấm để đặt</button>
+        <button id="sx-mob-act-flip" type="button" class="sx-mob-cfm-btn" title="Đảo chiều / mặt">⇄ Đảo</button>
+        <button id="sx-mob-act-cfg" type="button" class="sx-mob-cfm-btn" title="Mở thông số">⚙</button>
+        <button id="sx-mob-act-clr" type="button" class="sx-mob-cfm-btn" title="Xóa preview">✕</button>
+      `;
+      document.body.appendChild(bar);
+      bar.querySelector('#sx-mob-act-apply')?.addEventListener('click', async () => {
+        const sxTool = this.app.tools?.tools?.get('sx_cnc');
+        if (sxTool && typeof sxTool.commitCurrentPreview === 'function') {
+          await sxTool.commitCurrentPreview();
+        }
+      });
+      bar.querySelector('#sx-mob-act-flip')?.addEventListener('click', () => {
+        const sxTool = this.app.tools?.tools?.get('sx_cnc');
+        if (sxTool && typeof sxTool.flipCurrentPreview === 'function') {
+          sxTool.flipCurrentPreview();
+        }
+      });
+      bar.querySelector('#sx-mob-act-cfg')?.addEventListener('click', () => this.setMobilePanelCollapsed(false));
+      bar.querySelector('#sx-mob-act-clr')?.addEventListener('click', () => {
+        const sxTool = this.app.tools?.tools?.get('sx_cnc');
+        if (sxTool && typeof sxTool.clearMobilePreview === 'function') {
+          sxTool.clearMobilePreview();
+        }
+      });
+      this.mobConfirmBarEl = bar;
+      this.mobApplyBtnEl = bar.querySelector('#sx-mob-act-apply');
+      this.mobFlipBtnEl = bar.querySelector('#sx-mob-act-flip');
+    }
+  }
+
+  setMobilePanelCollapsed(collapsed) {
+    this._mobCollapsed = Boolean(collapsed);
+    const isInteractive = ['divide', 'edge', 'cam', 'chancho', 'khau', 'trim', 'khudao', 'groove', 'hinge', 'bend'].includes(this.activeTool);
+    const isMob = window.innerWidth <= 900;
+    if (this.panelEl) {
+      this.panelEl.classList.toggle('mob-collapsed', isMob && isInteractive && this._mobCollapsed);
+    }
+    if (this.groovePresetsEl) {
+      this.groovePresetsEl.classList.toggle('mob-collapsed', isMob && isInteractive && this._mobCollapsed);
+    }
+    if (this.mobSettingsPillEl) {
+      this.mobSettingsPillEl.style.display = (isMob && isInteractive && this._mobCollapsed) ? 'inline-flex' : 'none';
+    }
+    if (this.mobConfirmBarEl) {
+      this.mobConfirmBarEl.style.display = (isMob && isInteractive && this._mobCollapsed && this.activeTool !== 'trim') ? 'flex' : 'none';
+    }
+    if (this._mobCollapsed) {
+      const sxTool = this.app.tools?.tools?.get('sx_cnc');
+      if (sxTool) this.syncMobileConfirmBar(sxTool);
+    }
+  }
+
+  syncMobileConfirmBar(sxTool) {
+    if (!this.mobConfirmBarEl || !this.mobApplyBtnEl) return;
+    const mode = sxTool?.mode || this.activeTool;
+    const hasPv = Boolean(sxTool && sxTool.hoverPreview);
+    const labels = {
+      groove: '✓ Đặt rãnh',
+      hinge: '✓ Gắn bản lề',
+      bend: '✓ Bo góc',
+      edge: '✓ Dán cạnh',
+      cam: '✓ Đặt Cam-Chốt',
+      chancho: '✓ Tạo Chân Chó',
+      khau: '✓ Khấu Âm Dương',
+      khudao: '✓ Đóng Khử Dao',
+      divide: '✓ Chia ván',
+    };
+    const flipTools = new Set(['groove', 'hinge', 'cam', 'khau', 'divide']);
+    if (this.mobFlipBtnEl) {
+      this.mobFlipBtnEl.style.display = flipTools.has(mode) ? '' : 'none';
+    }
+    this.mobApplyBtnEl.disabled = !hasPv;
+    this.mobApplyBtnEl.textContent = hasPv ? (labels[mode] || '✓ Áp dụng') : '👆 Chạm mặt tấm xem Preview';
   }
 
   _bindToolbar() {
@@ -294,6 +413,25 @@ export class SanXuatUiController {
 
     // Kích hoạt chế độ tương tác chuột 3D trực tiếp cho 10 Tool CNC
     const interactiveIds = ['divide', 'edge', 'cam', 'chancho', 'khau', 'trim', 'khudao', 'groove', 'hinge', 'bend'];
+    const isInteractive = interactiveIds.includes(toolId);
+    if (this.mobTo3dBtnEl) {
+      this.mobTo3dBtnEl.style.display = isInteractive ? '' : 'none';
+    }
+    if (this.mobPillLblEl) {
+      const shortNames = {
+        groove: 'Thông số Rãnh', hinge: 'Thông số Bản lề', bend: 'Thông số Bo góc',
+        edge: 'Thông số Dán cạnh', cam: 'Thông số Cam-Chốt', chancho: 'Thông số Chân Chó',
+        khau: 'Thông số Khấu', trim: 'Thông số Khấu ván', khudao: 'Thông số Khử dao', divide: 'Thông số Chia ván',
+      };
+      this.mobPillLblEl.textContent = shortNames[toolId] || 'Thông số';
+    }
+    // Trên Mobile: tự thu gọn bảng thông số khi mở tool CNC tương tác để thấy ngay 3D + Preview (chạm ⚙ Thông số bất cứ lúc nào để chỉnh!)
+    if (window.innerWidth <= 900 && isInteractive) {
+      this.setMobilePanelCollapsed(true);
+    } else {
+      this.setMobilePanelCollapsed(false);
+    }
+
     const presetTools = ['groove', 'cam', 'chancho'];
     if (this.groovePresetsEl) {
       const showPresets = presetTools.includes(toolId);
@@ -334,8 +472,17 @@ export class SanXuatUiController {
     }
     this.activeTool = null;
     this._updateActiveButtons();
-    if (this.panelEl) this.panelEl.style.display = 'none';
-    if (this.groovePresetsEl) this.groovePresetsEl.style.display = 'none';
+    if (this.panelEl) {
+      this.panelEl.classList.remove('mob-collapsed');
+      this.panelEl.style.display = 'none';
+    }
+    if (this.groovePresetsEl) {
+      this.groovePresetsEl.classList.remove('mob-collapsed');
+      this.groovePresetsEl.style.display = 'none';
+    }
+    if (this.mobSettingsPillEl) this.mobSettingsPillEl.style.display = 'none';
+    if (this.mobConfirmBarEl) this.mobConfirmBarEl.style.display = 'none';
+    this._mobCollapsed = false;
     if (this.app.tools && this.app.tools.activeTool && this.app.tools.activeTool.id === 'sx_cnc') {
       this.app.tools.activate('select');
     }

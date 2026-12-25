@@ -265,6 +265,70 @@ export class SanXuatInteractiveTool extends BaseTool {
     this.app.viewport.render();
   }
 
+  async commitCurrentPreview() {
+    if (!this.mode || !this.hoverPreview) return false;
+    const cnc = this.app.cnc;
+    let committed = false;
+
+    if (this.mode === 'divide') {
+      cnc.commitDividePreview(this.hoverPreview);
+      this.hoverPreview = null;
+      committed = true;
+    } else if (this.mode === 'edge' && this.hoverHit?.solid) {
+      cnc.applySingleEdgeBand(this.hoverHit.solid, this.hoverPreview.normal, null, this.hoverHit.point);
+      committed = true;
+    } else if (this.mode === 'cam' && this.hoverPreview.joint) {
+      cnc.applyCamChotSingleJoint(this.hoverPreview.joint, this.camFlip);
+      committed = true;
+    } else if (this.mode === 'chancho' && this.hoverPreview.joint) {
+      await cnc.applyChanChoSingleJoint(this.hoverPreview.joint);
+      committed = true;
+    } else if (this.mode === 'khau' && this.hoverPreview.pair) {
+      await cnc.applyKhauSinglePair(this.hoverPreview.pair, this.khauFlip);
+      committed = true;
+    } else if (this.mode === 'groove' && this.hoverPreview.items) {
+      await cnc.commitGroovePreview(this.hoverPreview);
+      committed = true;
+    } else if (this.mode === 'khudao') {
+      cnc.applyKhuDaoPreview(this.hoverPreview);
+      committed = true;
+    } else if (this.mode === 'hinge') {
+      cnc.applyHingePreview(this.hoverPreview);
+      committed = true;
+    } else if (this.mode === 'bend') {
+      cnc.roundSolidCorner(this.hoverPreview.solid, this.hoverPreview.cornerKey);
+      committed = true;
+    }
+
+    if (committed) {
+      if (this.lastMouse && this.mode !== 'divide') {
+        this._refreshHover(this.lastMouse.x, this.lastMouse.y);
+      }
+      if (this.app.sxUi?.syncMobileConfirmBar) this.app.sxUi.syncMobileConfirmBar(this);
+      this.app.viewport.render();
+    }
+    return committed;
+  }
+
+  flipCurrentPreview() {
+    if (this.mode === 'cam') {
+      this.camFlip = !this.camFlip;
+      if (this.lastMouse) this._refreshHover(this.lastMouse.x, this.lastMouse.y);
+      this.app.setStatus(`[Cam & Chốt] Đã đảo mặt đặt Cam.`);
+    } else {
+      this.onKeyDown({ key: 'Tab', code: 'Tab', repeat: false, preventDefault: () => {} });
+    }
+    if (this.app.sxUi?.syncMobileConfirmBar) this.app.sxUi.syncMobileConfirmBar(this);
+    this.app.viewport.render();
+  }
+
+  clearMobilePreview() {
+    this.hoverPreview = null;
+    this.hoverHit = null;
+    if (this.app.sxUi?.syncMobileConfirmBar) this.app.sxUi.syncMobileConfirmBar(this);
+    this.app.viewport.render();
+  }
+
   async onMouseDown(ev) {
     if (ev.button === 2 && this.mode === 'trim' && this.trimCutterId) {
       this.resetTrimCutter();
@@ -274,44 +338,15 @@ export class SanXuatInteractiveTool extends BaseTool {
     this._refreshHover(ev.x, ev.y);
     const cnc = this.app.cnc;
 
-    if (this.mode === 'divide' && this.hoverPreview) {
-      cnc.commitDividePreview(this.hoverPreview);
-      this.hoverPreview = null;
-      this.app.viewport.render();
-      return;
-    }
-
-    if (this.mode === 'edge' && this.hoverPreview) {
-      cnc.applySingleEdgeBand(this.hoverHit.solid, this.hoverPreview.normal, null, this.hoverHit.point);
-      this._refreshHover(ev.x, ev.y);
-      this.app.viewport.render();
-      return;
-    }
-
-    if (this.mode === 'cam' && this.hoverPreview && this.hoverPreview.joint) {
-      cnc.applyCamChotSingleJoint(this.hoverPreview.joint, this.camFlip);
-      this._refreshHover(ev.x, ev.y);
-      this.app.viewport.render();
-      return;
-    }
-
-    if (this.mode === 'chancho' && this.hoverPreview && this.hoverPreview.joint) {
-      await cnc.applyChanChoSingleJoint(this.hoverPreview.joint);
-      this._refreshHover(ev.x, ev.y);
-      this.app.viewport.render();
-      return;
-    }
-
-    if (this.mode === 'khau' && this.hoverPreview && this.hoverPreview.pair) {
-      await cnc.applyKhauSinglePair(this.hoverPreview.pair, this.khauFlip);
-      this._refreshHover(ev.x, ev.y);
-      this.app.viewport.render();
-      return;
-    }
-
-    if (this.mode === 'groove' && this.hoverPreview && this.hoverPreview.items) {
-      await cnc.commitGroovePreview(this.hoverPreview);
-      this._refreshHover(ev.x, ev.y);
+    // Trên điện thoại / cảm ứng màn hình nhỏ: Chạm 1 lần để XEM PREVIEW 3D trước (không đặt mù!) -> bấm ✓ trên thanh xác nhận mới chốt
+    const isMobileTouch = Boolean(ev.raw && ev.raw.pointerType === 'touch') && window.innerWidth <= 900;
+    if (isMobileTouch && this.mode !== 'trim') {
+      if (this.app.sxUi?.syncMobileConfirmBar) this.app.sxUi.syncMobileConfirmBar(this);
+      if (this.hoverPreview) {
+        this.app.setStatus('✔ Đã khóa Preview 3D — Xoay soi kỹ rồi bấm nút ✓ bên dưới để đặt (hoặc chạm điểm khác để dời).');
+      } else {
+        this.app.setStatus('Chạm trực tiếp lên mặt/cạnh tấm ván để xem Preview 3D trước khi đặt.');
+      }
       this.app.viewport.render();
       return;
     }
@@ -348,25 +383,7 @@ export class SanXuatInteractiveTool extends BaseTool {
       return;
     }
 
-    if (this.mode === 'khudao' && this.hoverPreview) {
-      cnc.applyKhuDaoPreview(this.hoverPreview);
-      this._refreshHover(ev.x, ev.y);
-      this.app.viewport.render();
-      return;
-    }
-
-    if (this.mode === 'hinge' && this.hoverPreview) {
-      cnc.applyHingePreview(this.hoverPreview);
-      this._refreshHover(ev.x, ev.y);
-      this.app.viewport.render();
-      return;
-    }
-
-    if (this.mode === 'bend' && this.hoverPreview) {
-      cnc.roundSolidCorner(this.hoverPreview.solid, this.hoverPreview.cornerKey);
-      this._refreshHover(ev.x, ev.y);
-      this.app.viewport.render();
-    }
+    await this.commitCurrentPreview();
   }
 
   onKeyDown(e) {

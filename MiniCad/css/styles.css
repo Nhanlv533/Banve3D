@@ -3928,3 +3928,110 @@ select.sx-inp {
     max-height: 220px;
   }
 }
+
+/* =========================================================================
+   MOBILE CNC 2-STEP PREVIEW & COLLAPSIBLE SETTINGS (<= 900px)
+   ========================================================================= */
+.sx-mob-only,
+.sx-mob-settings-pill,
+.sx-mob-confirm-bar {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .sx-mob-only {
+    display: inline-flex;
+  }
+  .sx-mob-to3d-btn {
+    align-items: center;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 0;
+    background: var(--primary);
+    color: var(--primary-text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sx-cnc-panel.mob-collapsed,
+  .sx-groove-presets.mob-collapsed {
+    display: none !important;
+  }
+
+  .sx-mob-settings-pill {
+    position: fixed;
+    top: calc(52px + env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    z-index: 42;
+    align-items: center;
+    background: var(--surface-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+  }
+  .sx-mob-pill-btn {
+    height: 36px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sx-mob-pill-close {
+    width: 34px;
+    height: 36px;
+    border: 0;
+    border-left: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .sx-mob-confirm-bar {
+    position: fixed;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(114px + env(safe-area-inset-bottom));
+    z-index: 55;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+    backdrop-filter: blur(6px);
+  }
+  .sx-mob-cfm-btn {
+    height: 38px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .sx-mob-cfm-btn.primary {
+    flex: 1;
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #ffffff;
+  }
+  .sx-mob-cfm-btn.primary:disabled {
+    background: rgba(100, 116, 139, 0.45);
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
+    cursor: default;
+  }
+}
