@@ -36,7 +36,7 @@ function isDoorPanel(solid) {
   const tag = String(solid.tag || '').toUpperCase();
   if (tag.includes('_CANH')) return true;
   const nm = String(solid.name || '').toLowerCase();
-  return nm.includes('canh') || nm.includes('phao');
+  return nm.includes('canh') || nm.includes('phao') || nm.includes('door');
 }
 
 function isPlinthPanel(solid) {
@@ -822,10 +822,12 @@ export class SanXuatCncEngine {
       }
       const allBoards = getAllVisibleBoards(this.app);
       joints = this._findButtJoints(selBoards, allBoards, {
-        skipDoors: false,
-        skipDrawers: false,
+        skipDoors: true,
+        skipDrawers: true,
         plinthBottomOnly: false,
       });
+    } else {
+      joints = joints.filter((j) => j && !isDoorPanel(j.pa.solid) && !isDoorPanel(j.pb.solid));
     }
 
     if (!solidKernel.ready) {
@@ -1663,7 +1665,7 @@ export class SanXuatCncEngine {
     if (!b) return null;
     const allBoards = getAllVisibleBoards(this.app);
     const joints = this._findButtJoints([b], allBoards, forChanCho
-      ? { skipDoors: false, skipDrawers: false, plinthBottomOnly: false }
+      ? { skipDoors: true, skipDrawers: true, plinthBottomOnly: false }
       : {});
     if (joints.length === 0) return null;
 
